@@ -33,6 +33,7 @@ import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.ColorSetting;
+import unlucky.utility.client.settings.EntityListSetting;
 import unlucky.utility.client.settings.GroupSetting;
 import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.NumberSetting;
@@ -62,6 +63,12 @@ import unlucky.utility.client.util.WorldScan;
  * health and armor bars, skeleton, tracers — none of which ever went through the mask.
  */
 public class Shader extends Module {
+	// Per-mob filters use the same right-click picker as Aura/Tracers.
+	public final EntityListSetting hostileMobs = new EntityListSetting("Hostile mobs",
+			"Which hostile mobs get a silhouette");
+	public final EntityListSetting passiveMobs = new EntityListSetting("Passive mobs",
+			"Which passive and neutral mobs get a silhouette");
+
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Crisp border, or a soft falloff", "Outline", "Outline", "Glow"));
 	public final NumberSetting lineWidth = add(new NumberSetting("Line width", "Border thickness in pixels", 1.0, 0.5, 4.0, 0.1));
 	public final NumberSetting glowFalloff = add(new NumberSetting("Glow falloff", "How far the glow reaches", 2.5, 1.0, 6.0, 0.5), () -> mode.is("Glow"));
@@ -72,8 +79,10 @@ public class Shader extends Module {
 	public final GroupSetting targets = add(new GroupSetting("Targets", "What gets a silhouette"));
 	public final BooleanSetting self = add(new BooleanSetting("Self", "Your own body (visible in Freecam)", false), targets::isExpanded);
 	public final BooleanSetting players = add(new BooleanSetting("Players", "Other players", true), targets::isExpanded);
-	public final BooleanSetting monsters = add(new BooleanSetting("Monsters", "Hostile mobs", true), targets::isExpanded);
-	public final BooleanSetting animals = add(new BooleanSetting("Animals", "Passive and neutral mobs", false), targets::isExpanded);
+	public final BooleanSetting monsters = add(new BooleanSetting("Monsters", "Hostile mobs — right-click to pick which", true)
+			.withMobList(hostileMobs, true), targets::isExpanded);
+	public final BooleanSetting animals = add(new BooleanSetting("Animals", "Passive and neutral mobs — right-click to pick which", false)
+			.withMobList(passiveMobs, false), targets::isExpanded);
 	public final BooleanSetting vehicles = add(new BooleanSetting("Vehicles", "Boats and minecarts", false), targets::isExpanded);
 	public final BooleanSetting items = add(new BooleanSetting("Items", "Dropped items", false), targets::isExpanded);
 	public final BooleanSetting pearls = add(new BooleanSetting("Pearls", "Thrown ender pearls", true), targets::isExpanded);
@@ -140,6 +149,9 @@ public class Shader extends Module {
 
 	public Shader() {
 		super("Shader", "Silhouette highlighting through the ESP mask", Category.RENDER, ServerVisibility.CLIENT_ONLY);
+		// registered for config persistence; reachable through the right-click picker
+		add(hostileMobs);
+		add(passiveMobs);
 	}
 
 	/** Whether the storage submenu is open — the visibility condition for its children. */
@@ -300,11 +312,11 @@ public class Shader extends Module {
 		}
 		if (entity instanceof Mob mob) {
 			if (mob instanceof Enemy) {
-				return monsters.get() ? monsterColor.get() : 0;
+				return monsters.get() && hostileMobs.allows(mob.getType()) ? monsterColor.get() : 0;
 			}
 			// neutral mobs sit with the animals; Future gives them their own toggle, but
 			// the split only matters for a handful of species
-			return animals.get() ? animalColor.get() : 0;
+			return animals.get() && passiveMobs.allows(mob.getType()) ? animalColor.get() : 0;
 		}
 		if (entity instanceof EndCrystal) {
 			return crystals.get() ? crystalColor.get() : 0;
