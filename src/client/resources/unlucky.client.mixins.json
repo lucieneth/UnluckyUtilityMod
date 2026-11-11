@@ -44,6 +44,8 @@
     "GuiMixin",
     "GuiRendererMixin",
     "HudMixin",
+    "HumanoidArmorLayerMixin",
+    "EquipmentLayerRendererMixin",
     "ItemActivationMixin",
     "ItemContainerContentsMixin",
     "ItemEntityRenderStateMixin",

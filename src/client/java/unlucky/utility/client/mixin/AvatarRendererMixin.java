@@ -24,7 +24,9 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.render.Chams;
 import unlucky.utility.client.module.modules.render.ElytraPhysics;
 import unlucky.utility.client.module.modules.render.Freecam;
+import unlucky.utility.client.module.modules.render.HideArmor;
 import unlucky.utility.client.module.modules.render.PopChams;
+import unlucky.utility.client.util.ArmorFadeRenderState;
 import unlucky.utility.client.util.ChamsRenderState;
 import unlucky.utility.client.util.ChamsRenderType;
 import unlucky.utility.client.util.FreecamRenderProxy;
@@ -106,6 +108,10 @@ public class AvatarRendererMixin {
 				state.scoreText = null;
 			}
 		}
+		// HideArmor: an Avatar that is not a Player (a mannequin) keeps its armour
+		((ArmorFadeRenderState) state).unlucky$setArmorVisibility(avatar instanceof net.minecraft.world.entity.player.Player player
+				? UnluckyClient.INSTANCE.modules.get(HideArmor.class).armorVisibility(player)
+				: 1.0f);
 		// the uuid is only reachable here — carry the (already faded) pop tint to submit
 		((ChamsRenderState) state).unlucky$setPopColor(
 				UnluckyClient.INSTANCE.modules.get(PopChams.class).tintFor(avatar.getUUID()));

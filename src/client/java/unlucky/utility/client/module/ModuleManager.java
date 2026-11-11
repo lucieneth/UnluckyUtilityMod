@@ -132,6 +132,7 @@ import unlucky.utility.client.module.modules.player.NoRotate;
 import unlucky.utility.client.module.modules.player.PagePirate;
 import unlucky.utility.client.module.modules.render.AutoDrawDistance;
 import unlucky.utility.client.module.modules.render.AntiInvis;
+import unlucky.utility.client.module.modules.render.HideArmor;
 import unlucky.utility.client.module.modules.render.Chams;
 import unlucky.utility.client.module.modules.render.ElytraPhysics;
 import unlucky.utility.client.module.modules.render.FoodOverlay;
@@ -267,6 +268,7 @@ public final class ModuleManager {
 		register(new EntityOwner());
 		register(new Freecam());
 		register(new Freelook());
+		register(new HideArmor());
 		register(new Waypoints());
 		register(new LogoutSpots());
 		register(new ItemPhysics());

@@ -26,6 +26,7 @@ import unlucky.utility.client.module.modules.combat.MaceCombo;
 import unlucky.utility.client.module.modules.movement.WindChargeJump;
 import unlucky.utility.client.module.modules.player.AutoTool;
 import unlucky.utility.client.module.modules.player.InfiniteInteract;
+import unlucky.utility.client.module.modules.render.HideArmor;
 import unlucky.utility.client.module.modules.world.AutoBrew;
 import unlucky.utility.client.module.modules.world.ChestManager;
 import unlucky.utility.client.module.modules.world.SpeedMine;
@@ -49,6 +50,7 @@ public class MultiPlayerGameModeMixin {
 		if (player != Minecraft.getInstance().player) {
 			return;
 		}
+		UnluckyClient.INSTANCE.modules.get(HideArmor.class).onLocalAttack();
 		// ElytraMace's strike is already a real fall with its timing planned to the tick: holding
 		// it for a spoofed one would add positions to a genuine dive, and a Criticals hop would
 		// cost the tick it was planned for. It never fires while another attack is held.

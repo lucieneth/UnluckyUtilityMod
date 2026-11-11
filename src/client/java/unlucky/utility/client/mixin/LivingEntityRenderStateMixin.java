@@ -3,12 +3,26 @@ package unlucky.utility.client.mixin;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import unlucky.utility.client.util.ArmorFadeRenderState;
 import unlucky.utility.client.util.ChamsRenderState;
 import unlucky.utility.client.util.FreecamProxyRenderState;
 
 /** Carries the chams tint from extractRenderState (has the entity) to submit (has the model). */
 @Mixin(LivingEntityRenderState.class)
-public class LivingEntityRenderStateMixin implements ChamsRenderState, FreecamProxyRenderState {
+public class LivingEntityRenderStateMixin implements ChamsRenderState, FreecamProxyRenderState, ArmorFadeRenderState {
+	@Unique
+	private float unlucky$armorVisibility = 1.0f;
+
+	@Override
+	public void unlucky$setArmorVisibility(float visibility) {
+		this.unlucky$armorVisibility = visibility;
+	}
+
+	@Override
+	public float unlucky$getArmorVisibility() {
+		return this.unlucky$armorVisibility;
+	}
+
 	@Unique
 	private int unlucky$chamsColor;
 	@Unique

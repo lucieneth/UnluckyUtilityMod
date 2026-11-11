@@ -223,7 +223,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>👁️ Render</b> (48 modules)</summary>
+<summary><b>👁️ Render</b> (49 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -247,6 +247,7 @@ Click a category to see everything in it. Every module is listed.
 | Fullbright | Lights up the whole world |
 | Heads | Player heads next to names in chat |
 | HealthIndicators | Floating damage and healing numbers |
+| HideArmor | Hides player armor, always or outside combat, with a fade |
 | HitEffects | Particles, a hitmarker and hitsounds where hits land |
 | HoleESP | Marks holes a crystal can't reach into |
 | ItemESP | Labels and tracers for dropped items |
