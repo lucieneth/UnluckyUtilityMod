@@ -1,9 +1,9 @@
 package unlucky.utility.client.gui.clickgui;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import unlucky.utility.client.UnluckyClientMod;
 import unlucky.utility.client.gui.hud.HudEditorScreen;
@@ -120,7 +120,7 @@ public final class ClickGuiToolbar {
 	}
 
 	private static void drawIcon(GuiGraphicsExtractor g, Identifier icon, int cx, int cy, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, icon, cx - ICON / 2, cy - ICON / 2,
+		g.blit(GuiPipeline.TEXTURED, icon, cx - ICON / 2, cy - ICON / 2,
 				0.0f, 0.0f, ICON, ICON, ICON, ICON, color);
 	}
 

@@ -103,7 +103,7 @@ public final class TargetingTest implements ModuleTest {
 					|| trajectories.ignoreFirst.getInt() != 3) {
 				problems.add("Trajectories defaults drifted from the shared projectile contract");
 			}
-			if (!NewChunks.isNewEvidence(Fluids.FLOWING_WATER.defaultFluidState().createLegacyBlock())
+			if (!NewChunks.isNewEvidence(Fluids.WATER.getFlowing(7).createLegacyBlock())
 					|| NewChunks.isNewEvidence(Fluids.WATER.defaultFluidState().createLegacyBlock())) {
 				problems.add("NewChunks fluid evidence no longer distinguishes flow from source");
 			}

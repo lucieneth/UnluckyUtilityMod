@@ -1,9 +1,9 @@
 package unlucky.utility.client.util.tooltip;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import unlucky.utility.client.util.Render2D;
 
@@ -69,9 +69,9 @@ public class FoodValueComponent implements ClientTooltipComponent {
 		int icons = hungerText != null ? 1 : hungerIcons();
 		for (int i = 0; i < icons; i++) {
 			int ix = x + i * 9;
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, OUTLINE, ix, y, 9, 9);
+			g.blitSprite(GuiPipeline.TEXTURED, OUTLINE, ix, y, 9, 9);
 			boolean halfIcon = hungerText == null && i == icons - 1 && data.nutrition() % 2 != 0;
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, halfIcon ? half : full, ix, y, 9, 9);
+			g.blitSprite(GuiPipeline.TEXTURED, halfIcon ? half : full, ix, y, 9, 9);
 		}
 		if (hungerText != null) {
 			Render2D.text(g, hungerText, x + 9 + 2, y + 1, TEXT_COLOR);
@@ -85,7 +85,7 @@ public class FoodValueComponent implements ClientTooltipComponent {
 		for (int i = 0; i < satIcons; i++) {
 			float frac = satText != null ? 1.0f : sat / 2.0f - i;
 			int u = frac >= 1.0f ? 21 : frac > 0.5f ? 14 : frac > 0.25f ? 7 : 0;
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, strip, 35, 7, u, 0, x + i * 7, satY, 7, 7);
+			g.blitSprite(GuiPipeline.TEXTURED, strip, 35, 7, u, 0, x + i * 7, satY, 7, 7);
 		}
 		if (satText != null) {
 			Render2D.text(g, satText, x + 7 + 2, satY, TEXT_COLOR);

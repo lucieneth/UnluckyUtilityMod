@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.skins;
 
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.Model;
@@ -95,8 +96,8 @@ public final class SkinRender {
 		float bodyYaw = Mth.wrapDegrees((mirrored ? -BODY_YAW : BODY_YAW) + dragYaw);
 		float scale = 0.97f * h / 2.125f;
 		// eyes sit ~18% down the widget; clamp inside neck-breaking territory
-		float lookYaw = Mth.clamp((mouseX - (x + w / 2.0f)) * 0.55f, -70.0f, 70.0f);
-		float lookPitch = Mth.clamp((mouseY - (y + h * 0.18f)) * 0.4f, -30.0f, 50.0f);
+		float lookYaw = MathUtil.clamp((mouseX - (x + w / 2.0f)) * 0.55f, -70.0f, 70.0f);
+		float lookPitch = MathUtil.clamp((mouseY - (y + h * 0.18f)) * 0.4f, -30.0f, 50.0f);
 
 		Rig rig = rigs[(slimModel ? 1 : 0) + (mirrored ? 2 : 0)];
 		// Measured against this stance's own body yaw, so the head points at the cursor rather
@@ -104,7 +105,7 @@ public final class SkinRender {
 		// a neck turns, and less the further the body is dragged round: with the back to the
 		// viewer, chasing the cursor means a head on backwards.
 		float facing = Math.max(0.0f, Mth.cos((float) Math.toRadians(bodyYaw)));
-		float headTurn = Mth.clamp(Mth.wrapDegrees(lookYaw - bodyYaw), -NECK_YAW, NECK_YAW) * facing;
+		float headTurn = MathUtil.clamp(Mth.wrapDegrees(lookYaw - bodyYaw), -NECK_YAW, NECK_YAW) * facing;
 		rig.head().yRot = (float) Math.toRadians(-headTurn);
 		rig.head().xRot = (float) Math.toRadians(lookPitch * facing);
 

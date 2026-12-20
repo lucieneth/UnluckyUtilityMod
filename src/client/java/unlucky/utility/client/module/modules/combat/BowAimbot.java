@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BowItem;
@@ -74,7 +75,7 @@ public class BowAimbot extends Module {
 				mc().player.getDeltaMovement(), 160, lineOfSight.get()), workspace);
 		if (!solution.valid()) return;
 		float yaw = approach(mc().player.getYRot(), solution.yaw(), maxYaw.getFloat());
-		float pitch = Mth.clamp(approach(mc().player.getXRot(), solution.pitch(), maxPitch.getFloat()), -90, 90);
+		float pitch = MathUtil.clamp(approach(mc().player.getXRot(), solution.pitch(), maxPitch.getFloat()), -90, 90);
 		if (rotation.is("Visible")) { mc().player.setYRot(yaw); mc().player.setXRot(pitch); }
 		else RotationManager.rotateIfAllowed(yaw, pitch, RotationManager.PRIORITY_FUNCTIONAL);
 	}
@@ -90,13 +91,13 @@ public class BowAimbot extends Module {
 		if (aimPoint.is("Head")) return new AABB(box.minX, box.maxY - box.getYsize() * 0.25, box.minZ, box.maxX, box.maxY, box.maxZ);
 		if (aimPoint.is("Closest visible point")) {
 			Vec3 eye = mc().player.getEyePosition();
-			Vec3 p = new Vec3(Mth.clamp(eye.x, box.minX, box.maxX), Mth.clamp(eye.y, box.minY, box.maxY), Mth.clamp(eye.z, box.minZ, box.maxZ));
+			Vec3 p = new Vec3(MathUtil.clamp(eye.x, box.minX, box.maxX), MathUtil.clamp(eye.y, box.minY, box.maxY), MathUtil.clamp(eye.z, box.minZ, box.maxZ));
 			return new AABB(p, p).inflate(0.08);
 		}
 		return box;
 	}
 
 	private static float approach(float current, float wanted, float max) {
-		return current + Mth.clamp(Mth.wrapDegrees(wanted - current), -max, max);
+		return current + MathUtil.clamp(Mth.wrapDegrees(wanted - current), -max, max);
 	}
 }

@@ -1,11 +1,11 @@
 package unlucky.utility.client.module.modules.player;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
@@ -373,7 +373,7 @@ public class AntiAFK extends Module {
 		if (horizontal) {
 			player.setYRot(player.getYRot() + amount);
 		} else {
-			player.setXRot(Mth.clamp(player.getXRot() + amount, -90.0f, 90.0f));
+			player.setXRot(MathUtil.clamp(player.getXRot() + amount, -90.0f, 90.0f));
 		}
 		lastYaw = player.getYRot();
 		lastPitch = player.getXRot();

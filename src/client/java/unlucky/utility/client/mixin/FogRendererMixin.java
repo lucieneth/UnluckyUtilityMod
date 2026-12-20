@@ -48,7 +48,7 @@ public class FogRendererMixin {
 
 	@Inject(method = "setupFog", at = @At("RETURN"))
 	private void unlucky$noFog(Camera camera, int renderDistance, DeltaTracker deltaTracker, float darken, ClientLevel level,
-			CallbackInfoReturnable<FogData> cir) {
+			boolean flag, CallbackInfoReturnable<FogData> cir) { // flag: new in 26.4.1
 		boolean clearDistance = false;
 		boolean clearEnvironmental = false;
 

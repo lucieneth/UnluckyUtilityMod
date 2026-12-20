@@ -13,6 +13,7 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.AbstractWindCharge;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.IceBall;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.EnderpearlItem;
 import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.IceBallItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SnowballItem;
@@ -54,6 +56,10 @@ public class Trajectories extends Module {
 	public final BooleanSetting tridents = add(new BooleanSetting("Trident",
 			"Include charged and already-thrown tridents", true));
 	public final BooleanSetting snowballs = add(new BooleanSetting("Snowball", "Include snowballs", true));
+	public final BooleanSetting iceBalls = add(new BooleanSetting("Ice ball",
+			"Include ice balls, thrown by you or by Frostbites", true));
+	public final BooleanSetting frostbiteIceBalls = add(new BooleanSetting("Frostbite ice balls",
+			"Always predict ice balls a mob threw, even with Fired projectiles off", true), iceBalls::get);
 	public final BooleanSetting eggs = add(new BooleanSetting("Egg", "Include eggs", true));
 	public final BooleanSetting pearls = add(new BooleanSetting("Ender pearl", "Include ender pearls", true));
 	public final BooleanSetting experienceBottles = add(new BooleanSetting("XP bottle",
@@ -123,8 +129,11 @@ public class Trajectories extends Module {
 				}
 			}
 		}
-		if (firedProjectiles.get()) {
+		boolean mobIceBalls = iceBalls.get() && frostbiteIceBalls.get();
+		if (firedProjectiles.get() || mobIceBalls) {
 			for (Entity entity : mc().level.entitiesForRendering()) {
+				if (!firedProjectiles.get() && !(entity instanceof IceBall ball
+						&& !(ball.getOwner() instanceof Player))) continue;
 				Launch launch = launchFor(entity);
 				if (launch != null) draw(entity, launch);
 			}
@@ -162,6 +171,9 @@ public class Trajectories extends Module {
 		} else if (item instanceof SnowballItem) {
 			if (!snowballs.get()) return heldLaunches;
 			type = ProjectileType.SNOWBALL;
+		} else if (item instanceof IceBallItem) {
+			if (!iceBalls.get()) return heldLaunches;
+			type = ProjectileType.ICE_BALL;
 		} else if (item instanceof EggItem) {
 			if (!eggs.get()) return heldLaunches;
 			type = ProjectileType.EGG;
@@ -220,6 +232,9 @@ public class Trajectories extends Module {
 		} else if (entity instanceof Snowball) {
 			if (!snowballs.get()) return null;
 			type = ProjectileType.SNOWBALL;
+		} else if (entity instanceof IceBall) {
+			if (!iceBalls.get()) return null;
+			type = ProjectileType.ICE_BALL;
 		} else if (entity instanceof ThrownEgg) {
 			if (!eggs.get()) return null;
 			type = ProjectileType.EGG;
@@ -288,7 +303,7 @@ public class Trajectories extends Module {
 
 	private boolean supported(Item item) {
 		return item instanceof BowItem || item instanceof CrossbowItem || item instanceof TridentItem
-				|| item instanceof SnowballItem || item instanceof EggItem
+				|| item instanceof SnowballItem || item instanceof IceBallItem || item instanceof EggItem
 				|| item instanceof EnderpearlItem || item instanceof ExperienceBottleItem
 				|| item instanceof ThrowablePotionItem || item instanceof FishingRodItem
 				|| item instanceof WindChargeItem;

@@ -245,7 +245,7 @@ public class Shader extends Module {
 				return 0;
 			}
 			if (shulkerDye.get() && shulker.getColor() != null) {
-				return shulker.getColor().getTextureDiffuseColor() | 0xFF000000;
+				return net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(shulker.getColor()) | 0xFF000000;
 			}
 			return shulkerColor.get();
 		}

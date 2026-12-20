@@ -12,7 +12,8 @@ import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.Render3D;
-import unlucky.utility.client.util.TargetingUtil;
+import unlucky.utility.client.util.TargetingUtil;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Locks your movement onto a circle around the nearest target: you orbit them in
@@ -72,7 +73,7 @@ public class TargetStrafe extends Module {
 		// what actually triggers the orbit: the hold key in On-hold mode, else W
 		boolean engaged = mc().gui.screen() == null && (onHold.get()
 				? holdKey.isBound() && InputConstants.isKeyDown(holdKey.get())
-				: mc().options.keyUp.isDown());
+				: InputActionCoordinator.bodyDown(mc().options.keyUp));
 		if (!engaged) {
 			waitRepress = false; // releasing the trigger re-arms target acquisition
 		}

@@ -109,7 +109,7 @@ public class VoidESP extends Module {
 	}
 
 	private void rescan(BlockPos origin) {
-		long start = PerfDebug.begin();
+		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		boxes.clear();
 		cacheOrigin = origin;
 		sinceRefresh = 0;
@@ -123,7 +123,9 @@ public class VoidESP extends Module {
 		if (netherRoof.get() && mc().level.dimensionTypeRegistration().is(BuiltinDimensionTypes.NETHER)) {
 			collect(minX, minZ, size, NETHER_ROOF_Y, true);
 		}
-		PerfDebug.end("tick.VoidESP.scan", start);
+		if (PerfDebug.ENABLED) {
+			PerfDebug.end("tick.VoidESP.scan", start);
+		}
 	}
 
 	/** Sweeps one layer into a grid, then hands the grid to the rectangle merge. */

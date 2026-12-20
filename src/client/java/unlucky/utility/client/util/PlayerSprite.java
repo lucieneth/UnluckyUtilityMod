@@ -15,10 +15,9 @@ import java.util.UUID;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import unlucky.utility.client.UnluckyClientMod;
 
@@ -50,7 +49,7 @@ import unlucky.utility.client.UnluckyClientMod;
  * <p>Pipeline per UUID, all async: disk cache
  * ({@code config/unlucky/sprites/<uuid>.png}, refreshed after a day) or
  * sessionserver → skin PNG download → compose on a worker → register as a
- * {@link DynamicTexture} on the client thread. {@link #get} returns null
+ * texture (see {@link ClientTextures}) on the client thread. {@link #get} returns null
  * until ready — callers fall back to {@link HeadRenderer}.
  */
 public final class PlayerSprite {
@@ -85,7 +84,7 @@ public final class PlayerSprite {
 	/** Draw at {@code h} tall, aspect-correct; returns the drawn width. */
 	public static int draw(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int h) {
 		int w = h * WIDTH / HEIGHT;
-		g.blit(RenderPipelines.GUI_TEXTURED, sprite, x, y, 0.0f, 0.0f, w, h, WIDTH, HEIGHT, WIDTH, HEIGHT, -1);
+		g.blit(GuiPipeline.TEXTURED, sprite, x, y, 0.0f, 0.0f, w, h, WIDTH, HEIGHT, WIDTH, HEIGHT, -1);
 		return w;
 	}
 
@@ -145,7 +144,8 @@ public final class PlayerSprite {
 	private static void register(UUID id, NativeImage sprite) {
 		Identifier texture = Identifier.fromNamespaceAndPath("unlucky",
 				"sprites/" + id.toString().replace("-", ""));
-		Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(texture::toString, sprite));
+		ClientTextures.register(texture, sprite);
+		sprite.close(); // on the GPU now; 26.4 textures keep no CPU copy
 		SPRITES.put(id, texture);
 	}
 

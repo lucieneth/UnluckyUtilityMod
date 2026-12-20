@@ -145,7 +145,7 @@ public class TunnelESP extends Module {
 	}
 
 	private void advanceScan() {
-		long start = PerfDebug.begin();
+		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		int horizontal = horizontalRange.getInt();
 		int vertical = verticalRange.getInt();
 		int width = horizontal * 2 + 1;
@@ -169,7 +169,9 @@ public class TunnelESP extends Module {
 			cacheOrigin = scanOrigin;
 			cursor = -1;
 		}
-		PerfDebug.end("tick.TunnelESP.scan", start);
+		if (PerfDebug.ENABLED) {
+			PerfDebug.end("tick.TunnelESP.scan", start);
+		}
 	}
 
 	/** Meteor's tunnel test: stand-able, walled on one axis, open on the other. */

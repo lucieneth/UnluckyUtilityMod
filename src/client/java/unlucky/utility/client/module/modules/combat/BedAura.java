@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -431,7 +432,7 @@ public class BedAura extends Module {
 
 	private static float pitchTo(LocalPlayer player, Vec3 point) {
 		Vec3 delta = point.subtract(player.getEyePosition());
-		return Mth.clamp((float) (-(Mth.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG)),
+		return MathUtil.clamp((float) (-(Mth.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG)),
 				-90.0f, 90.0f);
 	}
 
@@ -472,7 +473,7 @@ public class BedAura extends Module {
 		}
 		for (var entry : fading.entrySet()) {
 			double life = 1.0 - (double) (now - entry.getValue()) / FADE_MS;
-			int alpha = (int) (bestColor.alpha() * Mth.clamp(life, 0.0, 1.0));
+			int alpha = (int) (bestColor.alpha() * MathUtil.clamp(life, 0.0, 1.0));
 			Render3D.blockBox(entry.getKey(), ColorUtil.withAlpha(bestColor.get(), alpha), 1.5f,
 					ColorUtil.withAlpha(bestColor.get(), Math.max(0, alpha / 4)), true);
 		}

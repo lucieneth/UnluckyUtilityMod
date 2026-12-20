@@ -46,7 +46,7 @@ public abstract class BookViewScreenMixin extends Screen {
 	@Unique
 	private static Component unlucky$stripObfuscation(Component component) {
 		MutableComponent result = Component.empty();
-		component.visit((style, text) -> {
+		component.visitUnbounded((style, text) -> {
 			result.append(Component.literal(text).withStyle(style.withObfuscated(false)));
 			return Optional.empty();
 		}, Style.EMPTY);

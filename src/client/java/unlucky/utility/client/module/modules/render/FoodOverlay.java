@@ -1,7 +1,8 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -75,13 +76,13 @@ public class FoodOverlay extends Module {
 		if (!isEnabled() || !exhaustion.get()) {
 			return;
 		}
-		float ratio = Mth.clamp(exhaustionLevel(player) / 4.0f, 0.0f, 1.0f);
+		float ratio = MathUtil.clamp(exhaustionLevel(player) / 4.0f, 0.0f, 1.0f);
 		int width = (int) (ratio * 81.0f);
 		if (width <= 0) {
 			return;
 		}
 		// right-anchored slice of the 81x9 dither, 75% alpha like AppleSkin
-		g.blitSprite(RenderPipelines.GUI_TEXTURED, EXHAUSTION, 81, 9, 81 - width, 0,
+		g.blitSprite(GuiPipeline.TEXTURED, EXHAUSTION, 81, 9, 81 - width, 0,
 				rightX - width, y, width, 9, 0xBFFFFFFF);
 	}
 
@@ -105,14 +106,14 @@ public class FoodOverlay extends Module {
 			boolean hunger = player.hasEffect(MobEffects.HUNGER);
 			float alpha = flashAlpha();
 			for (int i = 0; i < 10; i++) {
-				int current = Mth.clamp(food - i * 2, 0, 2);
-				int after = Mth.clamp(restored - i * 2, 0, 2);
+				int current = MathUtil.clamp(food - i * 2, 0, 2);
+				int after = MathUtil.clamp(restored - i * 2, 0, 2);
 				if (after <= current) {
 					continue;
 				}
 				Identifier sprite = after == 2 ? (hunger ? FOOD_FULL_HUNGER : FOOD_FULL)
 						: (hunger ? FOOD_HALF_HUNGER : FOOD_HALF);
-				g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, rightX - i * 8 - 9, y, 9, 9, alpha);
+				g.blitSprite(GuiPipeline.TEXTURED, sprite, rightX - i * 8 - 9, y, 9, 9, alpha);
 			}
 			// the saturation those points would be backed by, flashed as arcs
 			float restoredSat = Math.min(sat + held.saturation(), restored);
@@ -130,7 +131,7 @@ public class FoodOverlay extends Module {
 				break;
 			}
 			Identifier sprite = SATURATION[frac >= 1.0f ? 3 : frac > 0.5f ? 2 : frac > 0.25f ? 1 : 0];
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, rightX - i * 8 - 9, y, 9, 9, alpha);
+			g.blitSprite(GuiPipeline.TEXTURED, sprite, rightX - i * 8 - 9, y, 9, 9, alpha);
 		}
 	}
 
@@ -160,15 +161,15 @@ public class FoodOverlay extends Module {
 		float alpha = flashAlpha();
 		int rowHeight = Math.max(10 - (rows - 2), 3); // vanilla's stacking formula
 		for (int i = 0; i < Mth.ceil(maxHealth / 2.0f); i++) {
-			int current = Mth.clamp(health - i * 2, 0, 2);
-			int after = Mth.clamp(modified - i * 2, 0, 2);
+			int current = MathUtil.clamp(health - i * 2, 0, 2);
+			int after = MathUtil.clamp(modified - i * 2, 0, 2);
 			if (after <= current) {
 				continue;
 			}
 			int x = left + i % 10 * 8;
 			int y = top - i / 10 * rowHeight;
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, container, x, y, 9, 9, alpha * 0.25f);
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, after == 2 ? full : half, x, y, 9, 9, alpha);
+			g.blitSprite(GuiPipeline.TEXTURED, container, x, y, 9, 9, alpha * 0.25f);
+			g.blitSprite(GuiPipeline.TEXTURED, after == 2 ? full : half, x, y, 9, 9, alpha);
 		}
 	}
 
@@ -230,7 +231,7 @@ public class FoodOverlay extends Module {
 	private static float flashAlpha() {
 		float phase = System.currentTimeMillis() % 3200L / 3200.0f * 4.0f - 0.5f; // -0.5..3.5
 		float tri = phase <= 1.5f ? phase : 3.0f - phase; // up to 1.5, back down to -0.5
-		return Mth.clamp(tri, 0.0f, 1.0f) * 0.65f;
+		return MathUtil.clamp(tri, 0.0f, 1.0f) * 0.65f;
 	}
 
 	/**

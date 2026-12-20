@@ -1,9 +1,10 @@
 package unlucky.utility.client.gui.hud.widgets;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
+import unlucky.utility.client.util.ClientTextures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -63,7 +64,9 @@ public class RadarWidget extends HudWidget {
 	public final BooleanSetting proximityFade = add(new BooleanSetting("Radar proximity fade", "Fade markers as they approach the edge", true));
 
 	// terrain map: side x side columns, world column (originX + i, originZ + j) at index j * side + i
-	private DynamicTexture texture;
+	private TextureResources texture;
+	/** The CPU side of {@link #texture}; 26.4 textures keep no pixels of their own. */
+	private NativeImage pixels;
 	private int side;
 	private int originX;
 	private int originZ;
@@ -193,8 +196,8 @@ public class RadarWidget extends HudWidget {
 			mapLevel = level;
 			colors = new int[side * side];
 			heights = new int[side * side];
-			texture = new DynamicTexture(TERRAIN::toString, new NativeImage(side, side, true));
-			mc().getTextureManager().register(TERRAIN, texture);
+			pixels = new NativeImage(side, side, true);
+			texture = ClientTextures.register(TERRAIN, pixels);
 			originX = mc().player.getBlockX() - side / 2;
 			originZ = mc().player.getBlockZ() - side / 2;
 			cursor = 0;
@@ -223,13 +226,12 @@ public class RadarWidget extends HudWidget {
 
 		long now = System.currentTimeMillis();
 		if (dirty && now - uploadedAt >= UPLOAD_MS) {
-			NativeImage pixels = texture.getPixels();
 			for (int j = 0; j < side; j++) {
 				for (int i = 0; i < side; i++) {
 					pixels.setPixel(i, j, colors[j * side + i]);
 				}
 			}
-			texture.upload();
+			ClientTextures.upload(texture, pixels);
 			dirty = false;
 			uploadedAt = now;
 		}
@@ -299,15 +301,17 @@ public class RadarWidget extends HudWidget {
 		g.pose().rotate(angle);
 		g.pose().scale(scale, scale);
 		g.pose().translate((float) -localX, (float) -localZ);
-		g.blit(RenderPipelines.GUI_TEXTURED, TERRAIN, 0, 0, 0.0f, 0.0f, side, side, side, side,
+		g.blit(GuiPipeline.TEXTURED, TERRAIN, 0, 0, 0.0f, 0.0f, side, side, side, side,
 				ColorUtil.withAlpha(0xFFFFFFFF, alpha));
 		g.pose().popMatrix();
 	}
 
 	private void releaseTerrain() {
 		if (texture != null) {
-			mc().getTextureManager().release(TERRAIN);
+			ClientTextures.release(TERRAIN);
 			texture = null;
+			pixels.close();
+			pixels = null;
 		}
 	}
 

@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.chests;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -7,16 +8,15 @@ import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
@@ -744,7 +744,7 @@ final class ChestScene {
 			if (i == list.size() || !java.util.Objects.equals(list.get(i).texture(), list.get(start).texture())) {
 				Identifier texture = list.get(start).texture();
 				g.guiRenderState.addGuiElement(new Batch(
-						texture != null ? RenderPipelines.GUI_TEXTURED : RenderPipelines.GUI,
+						texture != null ? GuiPipeline.TEXTURED : GuiPipeline.DEFAULT,
 						texture != null ? setup(texture) : TextureSetup.noTexture(),
 						pose, List.copyOf(list.subList(start, i)), scissor, bounds));
 				start = i;
@@ -754,12 +754,12 @@ final class ChestScene {
 
 	private TextureSetup setup(Identifier texture) {
 		return textures.computeIfAbsent(texture, id -> {
-			AbstractTexture loaded = Minecraft.getInstance().getTextureManager().getTexture(id);
-			return TextureSetup.singleTexture(loaded.getTextureView(), loaded.getSampler());
+			TextureHandle loaded = Minecraft.getInstance().getTextureManager().getTexture(id);
+			return TextureSetup.singleTexture(loaded.textureView(), loaded.sampler());
 		});
 	}
 
-	private record Batch(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, List<Prim> quads,
+	private record Batch(GuiPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, List<Prim> quads,
 			ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
 		@Override
 		public void buildVertices(VertexConsumer consumer) {
@@ -802,7 +802,7 @@ final class ChestScene {
 	void mouseDragged(double mouseX, double mouseY) {
 		if (dragButton == InputConstants.MOUSE_BUTTON_LEFT) {
 			yaw = Mth.wrapDegrees(yaw + (float) (mouseX - lastX) * 1.2f);
-			pitch = Mth.clamp(pitch + (float) (mouseY - lastY) * 0.6f, 8.0f, 89.0f);
+			pitch = MathUtil.clamp(pitch + (float) (mouseY - lastY) * 0.6f, 8.0f, 89.0f);
 		} else if (dragButton == InputConstants.MOUSE_BUTTON_RIGHT && scale > 0) {
 			// slide the scene with the mouse: back along the screen's right and up vectors
 			double dx = (mouseX - lastX) / scale, dy = (mouseY - lastY) / scale;
@@ -827,7 +827,7 @@ final class ChestScene {
 			return false;
 		}
 		float max = 64.0f / Math.max(0.01f, baseScale);
-		goalZoom = Mth.clamp(goalZoom * (float) Math.pow(1.2, amount), 0.5f, Math.max(1.0f, max));
+		goalZoom = MathUtil.clamp(goalZoom * (float) Math.pow(1.2, amount), 0.5f, Math.max(1.0f, max));
 		return true;
 	}
 }

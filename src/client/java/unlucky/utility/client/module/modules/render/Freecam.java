@@ -1,13 +1,14 @@
 package unlucky.utility.client.module.modules.render;
 
-import net.minecraft.client.Options;
-import net.minecraft.util.Mth;
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.world.phys.Vec3;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.settings.BooleanSetting;
+import unlucky.utility.client.util.InputActionCoordinator;
+import unlucky.utility.client.util.InputActionCoordinator.Key;
 
 /**
  * Detaches the camera and lets it fly free while your body stays put.
@@ -49,7 +50,7 @@ public class Freecam extends Module {
 	/** Mouse rotation, same 0.15 scale as vanilla {@code Entity.turn}. */
 	public void turn(double dx, double dy) {
 		yaw += (float) (dx * 0.15);
-		pitch = Mth.clamp(pitch + (float) (dy * 0.15), -90.0f, 90.0f);
+		pitch = MathUtil.clamp(pitch + (float) (dy * 0.15), -90.0f, 90.0f);
 	}
 
 	public float getYaw() {
@@ -85,10 +86,10 @@ public class Freecam extends Module {
 		lastMoveNanos = now;
 
 		if (!pauseInGui.get() || mc().gui.screen() == null) {
-			Options options = mc().options;
-			double forward = (options.keyUp.isDown() ? 1 : 0) - (options.keyDown.isDown() ? 1 : 0);
-			double strafe = (options.keyRight.isDown() ? 1 : 0) - (options.keyLeft.isDown() ? 1 : 0);
-			double vertical = (options.keyJump.isDown() ? 1 : 0) - (options.keyShift.isDown() ? 1 : 0);
+			// The hand on the keyboard only: a module holding a key is walking the body, not the camera.
+			double forward = axis(Key.FORWARD, Key.BACK);
+			double strafe = axis(Key.RIGHT, Key.LEFT);
+			double vertical = axis(Key.JUMP, Key.SNEAK);
 			if (forward != 0 || strafe != 0 || vertical != 0) {
 				double yawRad = Math.toRadians(yaw);
 				Vec3 forwardVec = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
@@ -102,5 +103,9 @@ public class Freecam extends Module {
 			}
 		}
 		return position;
+	}
+
+	private static double axis(Key positive, Key negative) {
+		return (InputActionCoordinator.cameraDown(positive) ? 1 : 0) - (InputActionCoordinator.cameraDown(negative) ? 1 : 0);
 	}
 }

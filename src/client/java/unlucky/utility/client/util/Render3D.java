@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoProperties;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -57,6 +58,61 @@ public final class Render3D {
 		}
 	}
 
+	// While a batch is open, fills and lines are gathered into one gizmo (two when
+	// both through-walls and depth-tested ones occur) instead of one gizmo each.
+	private static boolean batching;
+	private static GizmoBatch batchOnTop, batchNormal;
+	private static int quadHint, lineHint, groupHint;
+
+	/**
+	 * From here to {@link #endBatch}, box fills, outlines and lines are handed to
+	 * the game as one gizmo that skips whatever lies outside the view each frame.
+	 * What ends up on screen is the same; it only costs far less per frame when
+	 * there are thousands of boxes. Does nothing while drawing into a {@link Canvas}.
+	 */
+	public static void beginBatch() {
+		batching = canvas == null;
+	}
+
+	public static void endBatch() {
+		batching = false;
+		int quads = 0, lines = 0, groups = 0;
+		if (batchOnTop != null) {
+			quads = batchOnTop.quadCount();
+			lines = batchOnTop.lineCount();
+			groups = batchOnTop.groupCount();
+			if (!batchOnTop.isEmpty()) {
+				Gizmos.addGizmo(batchOnTop).setAlwaysOnTop();
+			}
+			batchOnTop = null;
+		}
+		if (batchNormal != null) {
+			quads = Math.max(quads, batchNormal.quadCount());
+			lines = Math.max(lines, batchNormal.lineCount());
+			groups = Math.max(groups, batchNormal.groupCount());
+			if (!batchNormal.isEmpty()) {
+				Gizmos.addGizmo(batchNormal);
+			}
+			batchNormal = null;
+		}
+		quadHint = quads;
+		lineHint = lines;
+		groupHint = groups;
+	}
+
+	private static GizmoBatch batch(boolean throughWalls) {
+		if (throughWalls) {
+			if (batchOnTop == null) {
+				batchOnTop = new GizmoBatch(quadHint, lineHint, groupHint);
+			}
+			return batchOnTop;
+		}
+		if (batchNormal == null) {
+			batchNormal = new GizmoBatch(quadHint, lineHint, groupHint);
+		}
+		return batchNormal;
+	}
+
 	private static Vec3 eye() {
 		return canvas != null ? canvas.eye() : Minecraft.getInstance().gameRenderer.mainCamera().position();
 	}
@@ -64,15 +120,26 @@ public final class Render3D {
 	/** A whole solid cuboid, for when the eye is inside the box. */
 	private static void cuboid(AABB box, int fillArgb, boolean throughWalls) {
 		if (canvas == null) {
+			if (batching) {
+				// the six faces of the game's own cuboid gizmo, in its order
+				double x0 = box.minX, y0 = box.minY, z0 = box.minZ, x1 = box.maxX, y1 = box.maxY, z1 = box.maxZ;
+				GizmoBatch batch = batch(throughWalls);
+				batch.quad(new Vec3(x1, y0, z0), new Vec3(x1, y1, z0), new Vec3(x1, y1, z1), new Vec3(x1, y0, z1), fillArgb);
+				batch.quad(new Vec3(x0, y0, z0), new Vec3(x0, y0, z1), new Vec3(x0, y1, z1), new Vec3(x0, y1, z0), fillArgb);
+				batch.quad(new Vec3(x0, y0, z0), new Vec3(x0, y1, z0), new Vec3(x1, y1, z0), new Vec3(x1, y0, z0), fillArgb);
+				batch.quad(new Vec3(x0, y0, z1), new Vec3(x1, y0, z1), new Vec3(x1, y1, z1), new Vec3(x0, y1, z1), fillArgb);
+				batch.quad(new Vec3(x0, y1, z0), new Vec3(x0, y1, z1), new Vec3(x1, y1, z1), new Vec3(x1, y1, z0), fillArgb);
+				batch.quad(new Vec3(x0, y0, z0), new Vec3(x1, y0, z0), new Vec3(x1, y0, z1), new Vec3(x0, y0, z1), fillArgb);
+				return;
+			}
 			GizmoProperties properties = Gizmos.cuboid(box, GizmoStyle.fill(fillArgb));
 			if (throughWalls) {
 				properties.setAlwaysOnTop();
 			}
 			return;
 		}
-		visibleFillGeometry(box, box.getCenter().add(0, 1000, 0), java.util.List.of(),
-				(a, b, c, d) -> canvas.quad(a, b, c, d, fillArgb, throughWalls), () -> {
-				});
+		Vec3 above = box.getCenter().add(0, 1000, 0);
+		fillGeometry(box, above, faceMask(box, above), java.util.List.of(), new Vec3[8], null, fillArgb, throughWalls);
 	}
 
 	/**
@@ -93,26 +160,15 @@ public final class Render3D {
 			return;
 		}
 		Vec3 eye = eye();
-		if (fillArgb != 0) {
-			visibleFillGeometry(box, eye, occluders,
-					(a, b, c, d) -> face(a, b, c, d, fillArgb, throughWalls),
-					() -> cuboid(box, fillArgb, throughWalls));
+		// facing and the ground rule are the same for the fill and the outline: work them out once
+		int mask = faceMask(box, eye);
+		Vec3[] corners = new Vec3[8];
+		if (fillArgb != 0 && fillGeometry(box, eye, mask, occluders, corners, null, fillArgb, throughWalls)) {
+			cuboid(box, fillArgb, throughWalls);
 		}
 		if (outlineArgb != 0) {
-			visibleEdgesGeometry(box, eye, occluders, (a, b) -> line(a, b, outlineArgb, lineWidth, throughWalls));
+			edgeGeometry(box, eye, mask, occluders, corners, null, outlineArgb, lineWidth, throughWalls);
 		}
-	}
-
-	/** Where a computed fill quad ends up: drawn immediately, or recorded into a {@link BoxGeom}. */
-	@FunctionalInterface
-	private interface QuadSink {
-		void accept(Vec3 a, Vec3 b, Vec3 c, Vec3 d);
-	}
-
-	/** Where a computed outline segment ends up: drawn immediately, or recorded into a {@link BoxGeom}. */
-	@FunctionalInterface
-	private interface LineSink {
-		void accept(Vec3 a, Vec3 b);
 	}
 
 	/**
@@ -155,16 +211,31 @@ public final class Render3D {
 		BoxGeom geom = out != null ? out : new BoxGeom();
 		geom.quads.clear();
 		geom.lines.clear();
-		geom.cuboidFallback = false;
-		visibleFillGeometry(box, eye, occluders,
-				(a, b, c, d) -> geom.quads.add(new Vec3[] {a, b, c, d}),
-				() -> geom.cuboidFallback = true);
-		visibleEdgesGeometry(box, eye, occluders, (a, b) -> geom.lines.add(new Vec3[] {a, b}));
+		int mask = faceMask(box, eye);
+		Vec3[] corners = new Vec3[8];
+		geom.cuboidFallback = fillGeometry(box, eye, mask, occluders, corners, geom, 0, false);
+		edgeGeometry(box, eye, mask, occluders, corners, geom, 0, 0.0f, false);
 		return geom;
 	}
 
 	/** Draws geometry previously computed by {@link #computeGeometry}, with the given style. */
 	public static void emitGeometry(BoxGeom geom, AABB box, int outlineArgb, float lineWidth, int fillArgb,
+			boolean throughWalls) {
+		if (batching && canvas == null) {
+			// one box is one group: kept or skipped as a whole each frame
+			GizmoBatch batch = batch(throughWalls);
+			batch.openGroup();
+			try {
+				emitGeometryParts(geom, box, outlineArgb, lineWidth, fillArgb, throughWalls);
+			} finally {
+				batch.closeGroup();
+			}
+			return;
+		}
+		emitGeometryParts(geom, box, outlineArgb, lineWidth, fillArgb, throughWalls);
+	}
+
+	private static void emitGeometryParts(BoxGeom geom, AABB box, int outlineArgb, float lineWidth, int fillArgb,
 			boolean throughWalls) {
 		if (fillArgb != 0) {
 			if (geom.cuboidFallback) {
@@ -182,21 +253,87 @@ public final class Render3D {
 		}
 	}
 
+	// The geometry below runs for every box on every tick, so it works on plain
+	// doubles and static tables: the only objects it creates are the points it
+	// actually hands on. The arithmetic is written out in the exact order the
+	// Vec3 calls it replaced used (Vec3.lerp is Mth.lerp per axis), so the
+	// results are the same doubles, bit for bit.
+
 	// face order: 0 west, 1 east, 2 down, 3 up, 4 north, 5 south
-	private static final Vec3[] NORMALS = {
-			new Vec3(-1, 0, 0), new Vec3(1, 0, 0), new Vec3(0, -1, 0),
-			new Vec3(0, 1, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 1)
+	// corner index: bit 0 = maxX, bit 1 = maxY, bit 2 = maxZ
+	private static final int[][] FACE_CORNERS = {
+			{0, 4, 6, 2}, // west
+			{1, 5, 7, 3}, // east
+			{0, 1, 5, 4}, // down
+			{2, 3, 7, 6}, // up
+			{0, 2, 3, 1}, // north
+			{4, 6, 7, 5}  // south
 	};
 
-	/** Which faces point at the camera (downVisible handles the ground rule). */
-	private static boolean[] faceVisibility(AABB b, Vec3 eye) {
-		boolean west = eye.x < b.minX, east = eye.x > b.maxX;
-		boolean down = eye.y < b.minY, up = eye.y > b.maxY;
-		boolean north = eye.z < b.minZ, south = eye.z > b.maxZ;
+	private static final int[][] EDGE_CORNERS = {
+			{0, 1}, {4, 5}, {0, 4}, {1, 5}, // bottom ring
+			{2, 3}, {6, 7}, {2, 6}, {3, 7}, // top ring
+			{0, 2}, {1, 3}, {4, 6}, {5, 7}  // verticals
+	};
+
+	// the two faces each edge borders
+	private static final int[][] EDGE_FACES = {
+			{2, 4}, {2, 5}, {2, 0}, {2, 1},
+			{3, 4}, {3, 5}, {3, 0}, {3, 1},
+			{4, 0}, {4, 1}, {5, 0}, {5, 1}
+	};
+
+	// each face's outward normal, scaled to the 0.05 step used to probe just off the face
+	private static final double[] OFF_X = {-0.05, 0.05, 0.0, 0.0, 0.0, 0.0};
+	private static final double[] OFF_Y = {0.0, 0.0, -0.05, 0.05, 0.0, 0.0};
+	private static final double[] OFF_Z = {0.0, 0.0, 0.0, 0.0, -0.05, 0.05};
+
+	private static double cornerX(AABB b, int corner) {
+		return (corner & 1) != 0 ? b.maxX : b.minX;
+	}
+
+	private static double cornerY(AABB b, int corner) {
+		return (corner & 2) != 0 ? b.maxY : b.minY;
+	}
+
+	private static double cornerZ(AABB b, int corner) {
+		return (corner & 4) != 0 ? b.maxZ : b.minZ;
+	}
+
+	/** Corner as a point, made on first use and shared between the fill and the outline of one box. */
+	private static Vec3 corner(AABB b, Vec3[] cache, int corner) {
+		Vec3 point = cache[corner];
+		if (point == null) {
+			point = new Vec3(cornerX(b, corner), cornerY(b, corner), cornerZ(b, corner));
+			cache[corner] = point;
+		}
+		return point;
+	}
+
+	/** Which faces point at the camera, one bit per face (the down bit handles the ground rule). */
+	private static int faceMask(AABB b, Vec3 eye) {
+		int mask = 0;
+		if (eye.x < b.minX) {
+			mask |= 1;
+		}
+		if (eye.x > b.maxX) {
+			mask |= 1 << 1;
+		}
 		// on solid ground the bottom face reads as hidden when peeking from
 		// near its plane, but from well below (mining under it) show it fully
-		boolean downVisible = down && (!onGround(b) || eye.y < b.minY - 0.75);
-		return new boolean[] {west, east, downVisible, up, north, south};
+		if (eye.y < b.minY && (eye.y < b.minY - 0.75 || !onGround(b))) {
+			mask |= 1 << 2;
+		}
+		if (eye.y > b.maxY) {
+			mask |= 1 << 3;
+		}
+		if (eye.z < b.minZ) {
+			mask |= 1 << 4;
+		}
+		if (eye.z > b.maxZ) {
+			mask |= 1 << 5;
+		}
+		return mask;
 	}
 
 	/**
@@ -205,9 +342,10 @@ public final class Render3D {
 	 * exactly, so anything not welded — like the exposed step where an inset
 	 * chest meets a full block — correctly keeps its edges.
 	 */
-	private static boolean covered(Vec3 point, AABB self, java.util.List<AABB> occluders) {
-		for (AABB box : occluders) {
-			if (box != self && containsExpanded(box, 0.02, point.x, point.y, point.z)) {
+	private static boolean covered(double x, double y, double z, AABB self, java.util.List<AABB> occluders) {
+		for (int i = 0, n = occluders.size(); i < n; i++) {
+			AABB box = occluders.get(i);
+			if (box != self && containsExpanded(box, 0.02, x, y, z)) {
 				return true;
 			}
 		}
@@ -225,52 +363,62 @@ public final class Render3D {
 				&& z >= box.minZ - expand && z < box.maxZ + expand;
 	}
 
-	/**
-	 * Fill drawn as individual faces: only faces pointing at the camera and not
-	 * pressed against another ESP box (touching fills would double up). Reports
-	 * each visible quad to {@code sink}, or calls {@code cuboidFallback} once if
-	 * the camera is inside the box and no face produced anything. Pure geometry —
-	 * no drawing here — shared by the immediate-draw path ({@link #box}) and the
-	 * cached path ({@link #computeGeometry}).
-	 */
-	private static void visibleFillGeometry(AABB b, Vec3 eye, java.util.List<AABB> occluders,
-			QuadSink sink, Runnable cuboidFallback) {
-		Vec3 aaa = new Vec3(b.minX, b.minY, b.minZ), baa = new Vec3(b.maxX, b.minY, b.minZ);
-		Vec3 aba = new Vec3(b.minX, b.maxY, b.minZ), bba = new Vec3(b.maxX, b.maxY, b.minZ);
-		Vec3 aab = new Vec3(b.minX, b.minY, b.maxZ), bab = new Vec3(b.maxX, b.minY, b.maxZ);
-		Vec3 abb = new Vec3(b.minX, b.maxY, b.maxZ), bbb = new Vec3(b.maxX, b.maxY, b.maxZ);
+	/** A fill quad: recorded into {@code out}, or drawn straight away when there is none. */
+	private static void emitQuad(BoxGeom out, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int fillArgb, boolean throughWalls) {
+		if (out != null) {
+			out.quads.add(new Vec3[] {a, b, c, d});
+		} else {
+			face(a, b, c, d, fillArgb, throughWalls);
+		}
+	}
 
-		Vec3[][] faces = {
-				{aaa, aab, abb, aba}, // west
-				{baa, bab, bbb, bba}, // east
-				{aaa, baa, bab, aab}, // down
-				{aba, bba, bbb, abb}, // up
-				{aaa, aba, bba, baa}, // north
-				{aab, abb, bbb, bab}  // south
-		};
-		boolean[] visible = faceVisibility(b, eye);
+	/** An outline segment: recorded into {@code out}, or drawn straight away when there is none. */
+	private static void emitLine(BoxGeom out, Vec3 a, Vec3 b, int argb, float width, boolean throughWalls) {
+		if (out != null) {
+			out.lines.add(new Vec3[] {a, b});
+		} else {
+			line(a, b, argb, width, throughWalls);
+		}
+	}
+
+	/**
+	 * Fill as individual faces: only faces pointing at the camera and not
+	 * pressed against another ESP box (touching fills would double up). Each
+	 * visible quad goes to {@code out}, or is drawn at once when {@code out} is
+	 * null. Returns true when the camera is inside the box and no face produced
+	 * anything — the caller then falls back to the plain cuboid. Shared by the
+	 * immediate path ({@link #box}) and the cached one ({@link #computeGeometry}).
+	 */
+	private static boolean fillGeometry(AABB b, Vec3 eye, int mask, java.util.List<AABB> occluders,
+			Vec3[] corners, BoxGeom out, int fillArgb, boolean throughWalls) {
+		boolean alone = occluders.isEmpty();
 		boolean any = false;
 		for (int f = 0; f < 6; f++) {
-			if (!visible[f]) {
+			if ((mask & (1 << f)) == 0) {
 				continue;
 			}
-			Vec3 center = faces[f][0].add(faces[f][2]).scale(0.5);
-			if (covered(center.add(NORMALS[f].scale(0.05)), b, occluders)) {
+			int[] fc = FACE_CORNERS[f];
+			double cx = (cornerX(b, fc[0]) + cornerX(b, fc[2])) * 0.5;
+			double cy = (cornerY(b, fc[0]) + cornerY(b, fc[2])) * 0.5;
+			double cz = (cornerZ(b, fc[0]) + cornerZ(b, fc[2])) * 0.5;
+			if (!alone && covered(cx + OFF_X[f], cy + OFF_Y[f], cz + OFF_Z[f], b, occluders)) {
 				continue;
 			}
-			if (drawFaceClipped(faces[f], center, eye, b, occluders, sink)) {
+			if (faceClipped(b, fc, cx, cy, cz, eye, occluders, corners, out, fillArgb, throughWalls)) {
 				any = true;
 			}
 		}
-		if (!any && b.inflate(0.1).contains(eye)) {
-			// camera inside the box: fall back to the plain cuboid fill
-			cuboidFallback.run();
-		}
+		// camera inside the box: the caller falls back to the plain cuboid fill
+		return !any && containsExpanded(b, 0.1, eye.x, eye.y, eye.z);
 	}
 
 	private static void face(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int fillArgb, boolean throughWalls) {
 		if (canvas != null) {
 			canvas.quad(a, b, c, d, fillArgb, throughWalls);
+			return;
+		}
+		if (batching) {
+			batch(throughWalls).quad(a, b, c, d, fillArgb);
 			return;
 		}
 		GizmoProperties properties = Gizmos.rect(a, b, c, d, GizmoStyle.fill(fillArgb));
@@ -317,32 +465,37 @@ public final class Render3D {
 			}
 		}
 		if (outlineArgb != 0) {
-			visibleEdgesGeometry(box, eye(),
-					java.util.List.of(), (a, b) -> line(a, b, outlineArgb, lineWidth, throughWalls));
+			Vec3 eye = eye();
+			edgeGeometry(box, eye, faceMask(box, eye), java.util.List.of(), new Vec3[8], null,
+					outlineArgb, lineWidth, throughWalls);
 		}
 	}
 
 	/**
-	 * Draws a fill face clipped against the other ESP boxes: fully visible faces
-	 * draw as one quad, fully hidden ones are skipped, and partially hidden ones
-	 * are cut into a 4x4 grid with only the visible cells drawn (row-merged).
+	 * A fill face clipped against the other ESP boxes: fully visible faces
+	 * come out as one quad, fully hidden ones are skipped, and partially hidden
+	 * ones are cut into a 4x4 grid with only the visible cells kept (row-merged).
+	 * {@code fc} is the face's four corners in loop order, (cx,cy,cz) its center.
 	 */
-	private static boolean drawFaceClipped(Vec3[] q, Vec3 center, Vec3 eye, AABB self,
-			java.util.List<AABB> occluders, QuadSink sink) {
+	private static boolean faceClipped(AABB self, int[] fc, double cx, double cy, double cz, Vec3 eye,
+			java.util.List<AABB> occluders, Vec3[] corners, BoxGeom out, int fillArgb, boolean throughWalls) {
 		if (occluders.isEmpty()) {
-			sink.accept(q[0], q[1], q[2], q[3]);
+			emitQuad(out, corner(self, corners, fc[0]), corner(self, corners, fc[1]),
+					corner(self, corners, fc[2]), corner(self, corners, fc[3]), fillArgb, throughWalls);
 			return true;
 		}
-		int visibleProbes = 0;
-		Vec3[] probes = {center, q[0].lerp(center, 0.15), q[1].lerp(center, 0.15),
-				q[2].lerp(center, 0.15), q[3].lerp(center, 0.15)};
-		for (Vec3 probe : probes) {
-			if (!pointBlocked(probe, eye, self, occluders)) {
+		// the center, and each corner pulled 15% of the way toward it
+		int visibleProbes = pointBlocked(cx, cy, cz, eye, self, occluders) ? 0 : 1;
+		for (int k = 0; k < 4; k++) {
+			int c = fc[k];
+			if (!pointBlocked(Mth.lerp(0.15, cornerX(self, c), cx), Mth.lerp(0.15, cornerY(self, c), cy),
+					Mth.lerp(0.15, cornerZ(self, c), cz), eye, self, occluders)) {
 				visibleProbes++;
 			}
 		}
 		if (visibleProbes == 5) {
-			sink.accept(q[0], q[1], q[2], q[3]);
+			emitQuad(out, corner(self, corners, fc[0]), corner(self, corners, fc[1]),
+					corner(self, corners, fc[2]), corner(self, corners, fc[3]), fillArgb, throughWalls);
 			return true;
 		}
 		if (visibleProbes == 0) {
@@ -353,15 +506,20 @@ public final class Render3D {
 		for (int row = 0; row < grid; row++) {
 			int runStart = -1;
 			for (int col = 0; col <= grid; col++) {
-				boolean cellVisible = col < grid
-						&& !pointBlocked(quadPoint(q, (col + 0.5) / grid, (row + 0.5) / grid), eye, self, occluders);
+				boolean cellVisible = false;
+				if (col < grid) {
+					double u = (col + 0.5) / grid, v = (row + 0.5) / grid;
+					cellVisible = !pointBlocked(quadX(self, fc, u, v), quadY(self, fc, u, v), quadZ(self, fc, u, v),
+							eye, self, occluders);
+				}
 				if (cellVisible && runStart < 0) {
 					runStart = col;
 				} else if (!cellVisible && runStart >= 0) {
-					sink.accept(quadPoint(q, (double) runStart / grid, (double) row / grid),
-							quadPoint(q, (double) col / grid, (double) row / grid),
-							quadPoint(q, (double) col / grid, (double) (row + 1) / grid),
-							quadPoint(q, (double) runStart / grid, (double) (row + 1) / grid));
+					emitQuad(out, quadPoint(self, fc, (double) runStart / grid, (double) row / grid),
+							quadPoint(self, fc, (double) col / grid, (double) row / grid),
+							quadPoint(self, fc, (double) col / grid, (double) (row + 1) / grid),
+							quadPoint(self, fc, (double) runStart / grid, (double) (row + 1) / grid),
+							fillArgb, throughWalls);
 					drew = true;
 					runStart = -1;
 				}
@@ -370,14 +528,31 @@ public final class Render3D {
 		return drew;
 	}
 
-	/** Bilinear point on a quad given in loop order. */
-	private static Vec3 quadPoint(Vec3[] q, double u, double v) {
-		return q[0].lerp(q[1], u).lerp(q[3].lerp(q[2], u), v);
+	/** Bilinear point on a face whose corners {@code fc} are in loop order. */
+	private static Vec3 quadPoint(AABB b, int[] fc, double u, double v) {
+		return new Vec3(quadX(b, fc, u, v), quadY(b, fc, u, v), quadZ(b, fc, u, v));
 	}
 
-	private static boolean pointBlocked(Vec3 sample, Vec3 eye, AABB self, java.util.List<AABB> occluders) {
-		for (AABB box : occluders) {
-			if (box != self && blocked(box, eye, sample)) {
+	private static double quadX(AABB b, int[] fc, double u, double v) {
+		return Mth.lerp(v, Mth.lerp(u, cornerX(b, fc[0]), cornerX(b, fc[1])),
+				Mth.lerp(u, cornerX(b, fc[3]), cornerX(b, fc[2])));
+	}
+
+	private static double quadY(AABB b, int[] fc, double u, double v) {
+		return Mth.lerp(v, Mth.lerp(u, cornerY(b, fc[0]), cornerY(b, fc[1])),
+				Mth.lerp(u, cornerY(b, fc[3]), cornerY(b, fc[2])));
+	}
+
+	private static double quadZ(AABB b, int[] fc, double u, double v) {
+		return Mth.lerp(v, Mth.lerp(u, cornerZ(b, fc[0]), cornerZ(b, fc[1])),
+				Mth.lerp(u, cornerZ(b, fc[3]), cornerZ(b, fc[2])));
+	}
+
+	private static boolean pointBlocked(double x, double y, double z, Vec3 eye, AABB self,
+			java.util.List<AABB> occluders) {
+		for (int i = 0, n = occluders.size(); i < n; i++) {
+			AABB box = occluders.get(i);
+			if (box != self && blocked(box, eye, x, y, z)) {
 				return true;
 			}
 		}
@@ -385,94 +560,95 @@ public final class Render3D {
 	}
 
 	/**
-	 * Reports the edges you could actually see of a solid box: an edge shows only
+	 * The edges you could actually see of a solid box: an edge shows only
 	 * when one of its faces points at the camera AND that face isn't pressed
-	 * against a neighboring ESP box, and the edge isn't hidden behind one. Pure
-	 * geometry — shared by the immediate-draw path ({@link #box}) and the cached
-	 * path ({@link #computeGeometry}).
+	 * against a neighboring ESP box, and the edge isn't hidden behind one.
+	 * Segments go to {@code out}, or are drawn at once when {@code out} is null.
+	 * Shared by the immediate path ({@link #box}) and the cached one
+	 * ({@link #computeGeometry}).
 	 */
-	private static void visibleEdgesGeometry(AABB b, Vec3 eye, java.util.List<AABB> occluders, LineSink sink) {
+	private static void edgeGeometry(AABB b, Vec3 eye, int mask, java.util.List<AABB> occluders,
+			Vec3[] corners, BoxGeom out, int outlineArgb, float lineWidth, boolean throughWalls) {
 		// camera inside the box: nothing "faces" us, draw everything
-		boolean all = b.inflate(0.1).contains(eye);
-
-		Vec3 aaa = new Vec3(b.minX, b.minY, b.minZ), baa = new Vec3(b.maxX, b.minY, b.minZ);
-		Vec3 aba = new Vec3(b.minX, b.maxY, b.minZ), bba = new Vec3(b.maxX, b.maxY, b.minZ);
-		Vec3 aab = new Vec3(b.minX, b.minY, b.maxZ), bab = new Vec3(b.maxX, b.minY, b.maxZ);
-		Vec3 abb = new Vec3(b.minX, b.maxY, b.maxZ), bbb = new Vec3(b.maxX, b.maxY, b.maxZ);
-
-		Vec3[][] edges = {
-				{aaa, baa}, {aab, bab}, {aaa, aab}, {baa, bab}, // bottom ring
-				{aba, bba}, {abb, bbb}, {aba, abb}, {bba, bbb}, // top ring
-				{aaa, aba}, {baa, bba}, {aab, abb}, {bab, bbb}  // verticals
-		};
-		// the two faces each edge borders (indices into NORMALS order)
-		int[][] edgeFaces = {
-				{2, 4}, {2, 5}, {2, 0}, {2, 1},
-				{3, 4}, {3, 5}, {3, 0}, {3, 1},
-				{4, 0}, {4, 1}, {5, 0}, {5, 1}
-		};
-		boolean[] visible = faceVisibility(b, eye);
+		boolean all = containsExpanded(b, 0.1, eye.x, eye.y, eye.z);
+		boolean alone = occluders.isEmpty();
 		for (int i = 0; i < 12; i++) {
-			Vec3 mid = edges[i][0].add(edges[i][1]).scale(0.5);
+			int from = EDGE_CORNERS[i][0], to = EDGE_CORNERS[i][1];
 			boolean show = all;
-			for (int f : edgeFaces[i]) {
-				if (visible[f] && !covered(mid.add(NORMALS[f].scale(0.05)), b, occluders)) {
-					show = true;
-					break;
+			if (!show) {
+				int[] faces = EDGE_FACES[i];
+				for (int k = 0; k < 2; k++) {
+					int f = faces[k];
+					if ((mask & (1 << f)) == 0) {
+						continue;
+					}
+					if (alone || !covered((cornerX(b, from) + cornerX(b, to)) * 0.5 + OFF_X[f],
+							(cornerY(b, from) + cornerY(b, to)) * 0.5 + OFF_Y[f],
+							(cornerZ(b, from) + cornerZ(b, to)) * 0.5 + OFF_Z[f], b, occluders)) {
+						show = true;
+						break;
+					}
 				}
 			}
 			if (show) {
-				drawVisibleRuns(edges[i][0], edges[i][1], eye, b, occluders, sink);
+				edgeRuns(b, from, to, eye, occluders, corners, out, outlineArgb, lineWidth, throughWalls);
 			}
 		}
 	}
 
 	/**
-	 * Reports only the visible stretches of an edge: the segment is split into
+	 * Only the visible stretches of an edge: the segment is split into
 	 * steps and stretches hidden behind other ESP boxes are cut out, so a
 	 * partially covered edge is clipped instead of vanishing entirely.
 	 */
-	private static void drawVisibleRuns(Vec3 start, Vec3 end, Vec3 eye, AABB self,
-			java.util.List<AABB> occluders, LineSink sink) {
+	private static void edgeRuns(AABB self, int from, int to, Vec3 eye, java.util.List<AABB> occluders,
+			Vec3[] corners, BoxGeom out, int outlineArgb, float lineWidth, boolean throughWalls) {
 		if (occluders.isEmpty()) {
-			sink.accept(start, end);
+			emitLine(out, corner(self, corners, from), corner(self, corners, to), outlineArgb, lineWidth, throughWalls);
 			return;
 		}
 		final int steps = 8;
-		Vec3 center = self.getCenter();
+		double sx = cornerX(self, from), sy = cornerY(self, from), sz = cornerZ(self, from);
+		double ex = cornerX(self, to), ey = cornerY(self, to), ez = cornerZ(self, to);
+		double mx = Mth.lerp(0.5, self.minX, self.maxX);
+		double my = Mth.lerp(0.5, self.minY, self.maxY);
+		double mz = Mth.lerp(0.5, self.minZ, self.maxZ);
 		int runStart = -1;
 		for (int s = 0; s <= steps; s++) {
 			boolean visible = false;
 			if (s < steps) {
 				// nudge the sample toward the body so grazing rays can't slip past
-				Vec3 sample = start.lerp(end, (s + 0.5) / steps).lerp(center, 0.08);
-				visible = true;
-				for (AABB box : occluders) {
-					if (box != self && blocked(box, eye, sample)) {
-						visible = false;
-						break;
-					}
-				}
+				double t = (s + 0.5) / steps;
+				visible = !pointBlocked(Mth.lerp(0.08, Mth.lerp(t, sx, ex), mx), Mth.lerp(0.08, Mth.lerp(t, sy, ey), my),
+						Mth.lerp(0.08, Mth.lerp(t, sz, ez), mz), eye, self, occluders);
 			}
 			if (visible && runStart < 0) {
 				runStart = s;
 			} else if (!visible && runStart >= 0) {
-				sink.accept(start.lerp(end, (double) runStart / steps), start.lerp(end, (double) s / steps));
+				double t0 = (double) runStart / steps, t1 = (double) s / steps;
+				emitLine(out, new Vec3(Mth.lerp(t0, sx, ex), Mth.lerp(t0, sy, ey), Mth.lerp(t0, sz, ez)),
+						new Vec3(Mth.lerp(t1, sx, ex), Mth.lerp(t1, sy, ey), Mth.lerp(t1, sz, ez)),
+						outlineArgb, lineWidth, throughWalls);
 				runStart = -1;
 			}
 		}
 	}
 
-	/** True when the box rests on solid blocks. */
-	private static boolean onGround(AABB b) {
+	/**
+	 * True when the box rests on a solid block. This is the only thing a clipped
+	 * shape ({@link #computeGeometry}) takes from the world rather than from the
+	 * boxes and the eye, so a cached shape stays good for as long as it holds.
+	 */
+	public static boolean onGround(AABB b) {
+		BlockPos below = BlockPos.containing(Mth.lerp(0.5, b.minX, b.maxX), b.minY - 0.5,
+				Mth.lerp(0.5, b.minZ, b.maxZ));
 		if (canvas != null) {
-			return canvas.solid(BlockPos.containing(b.getCenter().x, b.minY - 0.5, b.getCenter().z));
+			return canvas.solid(below);
 		}
 		var level = Minecraft.getInstance().level;
 		if (level == null) {
 			return false;
 		}
-		BlockPos below = BlockPos.containing(b.getCenter().x, b.minY - 0.5, b.getCenter().z);
 		return level.getBlockState(below).isSolidRender();
 	}
 
@@ -484,22 +660,22 @@ public final class Render3D {
 	 * Equivalent to {@code box.clip(eye, sample)} but allocation-free — see
 	 * {@link #slabEntry} for the derivation against vanilla's AABB.clip.
 	 */
-	private static boolean blocked(AABB box, Vec3 eye, Vec3 sample) {
-		double dx = sample.x - eye.x, dy = sample.y - eye.y, dz = sample.z - eye.z;
+	private static boolean blocked(AABB box, Vec3 eye, double sx, double sy, double sz) {
+		double dx = sx - eye.x, dy = sy - eye.y, dz = sz - eye.z;
 		double t = slabEntry(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0.0,
 				eye.x, eye.y, eye.z, dx, dy, dz);
 		if (t < 0.0) {
 			return false;
 		}
-		double hx = eye.x + t * dx - sample.x;
-		double hy = eye.y + t * dy - sample.y;
-		double hz = eye.z + t * dz - sample.z;
+		double hx = eye.x + t * dx - sx;
+		double hy = eye.y + t * dy - sy;
+		double hz = eye.z + t * dz - sz;
 		return hx * hx + hy * hy + hz * hz > 0.09;
 	}
 
 	/** Whether the segment eye->sample enters {@code box} shrunk by {@code deflate}. */
-	private static boolean entersDeflated(AABB box, double deflate, Vec3 eye, Vec3 sample) {
-		double dx = sample.x - eye.x, dy = sample.y - eye.y, dz = sample.z - eye.z;
+	private static boolean entersDeflated(AABB box, double deflate, Vec3 eye, double sx, double sy, double sz) {
+		double dx = sx - eye.x, dy = sy - eye.y, dz = sz - eye.z;
 		return slabEntry(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, -deflate,
 				eye.x, eye.y, eye.z, dx, dy, dz) >= 0.0;
 	}
@@ -600,18 +776,32 @@ public final class Render3D {
 	 * so partially visible boxes stay on screen.
 	 */
 	public static boolean occluded(AABB target, Vec3 eye, java.util.List<AABB> occluders) {
-		AABB inset = target.deflate(Math.min(0.12, target.getXsize() * 0.25));
-		Vec3[] samples = {
-				target.getCenter(),
-				new Vec3(inset.minX, inset.minY, inset.minZ), new Vec3(inset.maxX, inset.minY, inset.minZ),
-				new Vec3(inset.minX, inset.maxY, inset.minZ), new Vec3(inset.maxX, inset.maxY, inset.minZ),
-				new Vec3(inset.minX, inset.minY, inset.maxZ), new Vec3(inset.maxX, inset.minY, inset.maxZ),
-				new Vec3(inset.minX, inset.maxY, inset.maxZ), new Vec3(inset.maxX, inset.maxY, inset.maxZ)
-		};
+		// the corners of target.deflate(inset), without building the box: shrinking past
+		// the middle flips an axis, and AABB's constructor sorts it back — so do the same
+		double grow = -Math.min(0.12, target.getXsize() * 0.25);
+		double x0 = target.minX - grow, x1 = target.maxX + grow;
+		double y0 = target.minY - grow, y1 = target.maxY + grow;
+		double z0 = target.minZ - grow, z1 = target.maxZ + grow;
+		double loX = Math.min(x0, x1), hiX = Math.max(x0, x1);
+		double loY = Math.min(y0, y1), hiY = Math.max(y0, y1);
+		double loZ = Math.min(z0, z1), hiZ = Math.max(z0, z1);
+		int count = occluders.size();
 		outer:
-		for (Vec3 sample : samples) {
-			for (AABB box : occluders) {
-				if (box != target && entersDeflated(box, 0.05, eye, sample)) {
+		for (int s = 0; s < 9; s++) {
+			double sx, sy, sz;
+			if (s == 0) {
+				sx = Mth.lerp(0.5, target.minX, target.maxX);
+				sy = Mth.lerp(0.5, target.minY, target.maxY);
+				sz = Mth.lerp(0.5, target.minZ, target.maxZ);
+			} else {
+				int corner = s - 1;
+				sx = (corner & 1) != 0 ? hiX : loX;
+				sy = (corner & 2) != 0 ? hiY : loY;
+				sz = (corner & 4) != 0 ? hiZ : loZ;
+			}
+			for (int i = 0; i < count; i++) {
+				AABB box = occluders.get(i);
+				if (box != target && entersDeflated(box, 0.05, eye, sx, sy, sz)) {
 					continue outer; // this sightline is blocked, try the next
 				}
 			}
@@ -623,6 +813,10 @@ public final class Render3D {
 	public static void line(Vec3 start, Vec3 end, int argb, float width, boolean throughWalls) {
 		if (canvas != null) {
 			canvas.line(start, end, argb, width, throughWalls);
+			return;
+		}
+		if (batching) {
+			batch(throughWalls).line(start, end, argb, width);
 			return;
 		}
 		GizmoProperties properties = Gizmos.line(start, end, argb, width);

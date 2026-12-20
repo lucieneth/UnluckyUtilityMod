@@ -386,6 +386,7 @@ public final class CommandManager {
 					return;
 				}
 				module.setKeyBind(code);
+				unlucky.utility.client.util.BindConflicts.warn(module);
 				out.accept(module.getName() + (code == Keys.NONE
 						? " unbound" : " bound to " + key.toUpperCase(Locale.ROOT)));
 			}
@@ -696,7 +697,7 @@ public final class CommandManager {
 			out.accept("Version: " + data.version.getString() + " (protocol " + data.protocol + ")");
 		}
 		java.util.TreeSet<String> plugins = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-		for (var node : connection.getCommands().getRoot().getChildren()) {
+		for (var node : ((unlucky.utility.client.mixin.CommandBoxAccessor) connection.commandSuggestions()).unlucky$dispatcher().getRoot().getChildren()) {
 			int colon = node.getName().indexOf(':');
 			if (colon > 0) {
 				String namespace = node.getName().substring(0, colon);

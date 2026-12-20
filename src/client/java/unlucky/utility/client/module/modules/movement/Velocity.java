@@ -8,6 +8,7 @@ import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.NumberSetting;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Scales external forces without erasing movement the player already had.
@@ -15,7 +16,7 @@ import unlucky.utility.client.settings.NumberSetting;
  */
 public class Velocity extends Module {
 	public final BooleanSetting knockback = add(new BooleanSetting("Knockback",
-			"Modify knockback received from attacks", true));
+			"Modify knockback from attacks and thrown hits (snowballs, eggs, ice balls)", true));
 	public final NumberSetting horizontal = add(new NumberSetting("Horizontal",
 			"Horizontal attack knockback multiplier", 0.0, 0.0, 1.0, 0.01), knockback::get);
 	public final NumberSetting vertical = add(new NumberSetting("Vertical",
@@ -104,7 +105,7 @@ public class Velocity extends Module {
 	@Override
 	public void onTick() {
 		LocalPlayer player = mc().player;
-		if (player == null || !sinking.get() || mc().options.keyJump.isDown() || mc().options.keyShift.isDown()
+		if (player == null || !sinking.get() || InputActionCoordinator.bodyDown(mc().options.keyJump) || InputActionCoordinator.bodyDown(mc().options.keyShift)
 				|| (!player.isInWater() && !player.isInLava()) || player.getDeltaMovement().y >= 0.0) {
 			return;
 		}

@@ -7,11 +7,10 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import unlucky.utility.client.UnluckyClient;
@@ -35,6 +34,10 @@ import unlucky.utility.client.module.modules.render.RainbowEnchant;
  * tinted. The copy is rebuilt when the vanilla texture object changes (a resource reload) and
  * recoloured only when the tint does: once for a static colour, once a frame while it cycles —
  * 128×128 pixels, twice.
+ *
+ * <p><b>26.4:</b> textures are plain {@link TextureHandle}s now (view + sampler). The copy is a
+ * {@link TextureResources} built with the glint's own sampler, so it repeats and blurs the same
+ * way, and is never registered with the texture manager: it is only ever handed back here.
  */
 public final class GlintTint {
 	private static final Map<Identifier, Tinted> TINTED = new HashMap<>();
@@ -43,7 +46,7 @@ public final class GlintTint {
 	}
 
 	/** Called for every texture a render type binds; everything but the two glints passes through. */
-	public static AbstractTexture swap(Identifier location, AbstractTexture original) {
+	public static TextureHandle swap(Identifier location, TextureHandle original) {
 		if (!location.equals(ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
 				&& !location.equals(ItemFeatureRenderer.ENCHANTED_GLINT_ARMOR)) {
 			return original;
@@ -71,18 +74,21 @@ public final class GlintTint {
 	/** One glint's copy: the pixels it was made from, and the texture the tint lives in. */
 	private static final class Tinted {
 		/** Vanilla's texture object when this was built; a different one means a reload. */
-		final AbstractTexture source;
+		final TextureHandle source;
 		final NativeImage original;
-		final TintedTexture texture;
+		/** CPU side of {@link #texture}: the tinted pixels, re-uploaded on every recolour. */
+		final NativeImage pixels;
+		final TextureResources texture;
 		int tint;
 
-		private Tinted(AbstractTexture source, NativeImage original, TintedTexture texture) {
+		private Tinted(TextureHandle source, NativeImage original, NativeImage pixels, TextureResources texture) {
 			this.source = source;
 			this.original = original;
+			this.pixels = pixels;
 			this.texture = texture;
 		}
 
-		static Tinted load(Identifier location, AbstractTexture source) {
+		static Tinted load(Identifier location, TextureHandle source) {
 			Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(location);
 			if (resource.isEmpty()) {
 				return null;
@@ -91,8 +97,8 @@ public final class GlintTint {
 				NativeImage original = NativeImage.read(in);
 				NativeImage pixels = new NativeImage(original.getWidth(), original.getHeight(), false);
 				pixels.copyFrom(original);
-				return new Tinted(source, original,
-						new TintedTexture("unlucky tinted " + location, pixels, source.getSampler()));
+				return new Tinted(source, original, pixels,
+						TextureResources.from2dImage(() -> "unlucky tinted " + location, pixels, source.sampler()));
 			} catch (IOException e) {
 				return null;
 			}
@@ -115,7 +121,6 @@ public final class GlintTint {
 			int red = argb >> 16 & 0xFF;
 			int green = argb >> 8 & 0xFF;
 			int blue = argb & 0xFF;
-			NativeImage pixels = texture.getPixels();
 			for (int y = 0; y < original.getHeight(); y++) {
 				for (int x = 0; x < original.getWidth(); x++) {
 					int source = original.getPixel(x, y);
@@ -124,20 +129,13 @@ public final class GlintTint {
 							brightness * red / 255, brightness * green / 255, brightness * blue / 255));
 				}
 			}
-			texture.upload();
+			ClientTextures.upload(texture, pixels);
 		}
 
 		void close() {
 			texture.close();
+			pixels.close();
 			original.close();
-		}
-	}
-
-	/** A DynamicTexture sampled the way the glint it copies is: repeating, and blurred. */
-	private static final class TintedTexture extends DynamicTexture {
-		TintedTexture(String label, NativeImage pixels, GpuSampler sampler) {
-			super(() -> label, pixels);
-			this.sampler = sampler;
 		}
 	}
 }

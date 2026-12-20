@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,7 +10,6 @@ import java.util.SortedSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.BlockDestructionProgress;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import unlucky.utility.client.module.Category;
@@ -143,7 +143,7 @@ public class BreakIndicators extends Module {
 				if (pos.equals(own)) {
 					continue;
 				}
-				draw(pos, Mth.clamp(entry.getProgress() / STAGES, 0.0f, 1.0f), 1.0f, "");
+				draw(pos, MathUtil.clamp(entry.getProgress() / STAGES, 0.0f, 1.0f), 1.0f, "");
 			}
 		}
 	}
@@ -163,7 +163,7 @@ public class BreakIndicators extends Module {
 		long now = System.currentTimeMillis();
 		for (Map.Entry<BlockPos, Long> entry : fading.entrySet()) {
 			float life = 1.0f - (float) (now - entry.getValue()) / fade;
-			draw(entry.getKey(), 1.0f, Mth.clamp(life, 0.0f, 1.0f), "");
+			draw(entry.getKey(), 1.0f, MathUtil.clamp(life, 0.0f, 1.0f), "");
 		}
 	}
 

@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.hud;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -100,7 +101,10 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		// replaces the vanilla menu background: optional blur, a lighter dim
 		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
 			FrameBlur.claim(g);
@@ -109,7 +113,10 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		long perfStart = unlucky.utility.client.util.PerfDebug.ENABLED
 				? unlucky.utility.client.util.PerfDebug.begin() : 0L;
 		// subtle dot grid so positioning feels intentional — ONE tiled-sprite blit.
@@ -118,7 +125,7 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		// ~14k at 1440p scale 1) tanked the editor to 30 fps (done.md Phase 10).
 		var hud = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.hud.HudModule.class);
 		if (hud.editorGrid.get()) {
-			g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, GRID_SPRITE,
+			g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, GRID_SPRITE,
 					0, 0, g.guiWidth(), g.guiHeight(), 0x20FFFFFF);
 		}
 		if (hud.editorSafeAreas.get()) {

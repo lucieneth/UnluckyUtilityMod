@@ -128,7 +128,7 @@ public class LightOverlay extends Module {
 	 * a 32-block range from being a stutter instead of a slower refresh.
 	 */
 	private void advanceScan() {
-		long start = PerfDebug.begin();
+		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		int horizontal = horizontalRange.getInt();
 		int vertical = verticalRange.getInt();
 		int width = horizontal * 2 + 1;
@@ -153,7 +153,9 @@ public class LightOverlay extends Module {
 			cacheOrigin = scanOrigin;
 			cursor = -1;
 		}
-		PerfDebug.end("LightOverlay.scan", start);
+		if (PerfDebug.ENABLED) {
+			PerfDebug.end("LightOverlay.scan", start);
+		}
 	}
 
 	/**
@@ -183,13 +185,15 @@ public class LightOverlay extends Module {
 		if (markers.isEmpty()) {
 			return;
 		}
-		long start = PerfDebug.begin();
+		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		boolean ignoreDepth = throughWalls.get();
 		for (Marker entry : markers) {
 			ColorSetting source = entry.dangerous() ? dangerousColor : potentialColor;
 			draw(entry.pos(), source.get(), Math.max(24, source.alpha() / 3), ignoreDepth);
 		}
-		PerfDebug.end("LightOverlay.render", start);
+		if (PerfDebug.ENABLED) {
+			PerfDebug.end("LightOverlay.render", start);
+		}
 	}
 
 	/** The ClickGUI block preview's dark spots, through the same marker code. */

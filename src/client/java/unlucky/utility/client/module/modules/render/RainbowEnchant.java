@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.util.Mth;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
@@ -78,7 +79,7 @@ public class RainbowEnchant extends Module {
 				? color.get()
 				: ColorUtil.hsb(hue(), saturation.getFloat() / 100.0f,
 						brightness.getFloat() / 100.0f, 255);
-		float fraction = Mth.clamp(opacity.getFloat() / 100.0f, 0.0f, 1.0f);
+		float fraction = MathUtil.clamp(opacity.getFloat() / 100.0f, 0.0f, 1.0f);
 		if (fraction >= 1.0f) {
 			// Full opacity has to come back as the colour itself: scaling rounds, and a glint one
 			// unit under full is a visible dulling on a pale item.

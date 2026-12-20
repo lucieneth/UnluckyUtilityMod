@@ -47,9 +47,9 @@ public final class PingSound {
 	/** As {@link #play(String, float)}, with an explicit volume. */
 	public static void play(String mode, float pitch, float volume) {
 		Minecraft mc = Minecraft.getInstance();
-		// SoundEvents mixes plain SoundEvent and Holder<SoundEvent> fields, and only the
-		// two-argument forUI overloads both. The three-argument one — the one that takes a volume
-		// — is SoundEvent-only, so the held ones are unwrapped here rather than at every call.
+		// SoundEvents mixes plain SoundEvent and Holder<SoundEvent> fields, and since 26.4 every
+		// forUI overload takes a Holder, so the held ones are unwrapped here and the lot wrapped
+		// back with Holder.direct below, rather than at every call.
 		SoundEvent event = switch (mode) {
 			case "Hitmarker" -> HITMARKER;
 			case "Classic" -> HIT;
@@ -59,6 +59,6 @@ public final class PingSound {
 			case "Chime" -> SoundEvents.AMETHYST_BLOCK_CHIME;
 			default -> SoundEvents.NOTE_BLOCK_PLING.value();
 		};
-		mc.getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
+		mc.getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(event), pitch, volume));
 	}
 }

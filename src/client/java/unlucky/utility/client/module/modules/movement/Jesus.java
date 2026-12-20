@@ -10,7 +10,8 @@ import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
-import unlucky.utility.client.settings.ModeSetting;
+import unlucky.utility.client.settings.ModeSetting;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Walk on water.
@@ -127,6 +128,6 @@ public class Jesus extends Module {
 			return false;
 		}
 		return !(sneakToSink.get() && player.isShiftKeyDown())
-				&& !(jumpToSink.get() && mc().options.keyJump.isDown());
+				&& !(jumpToSink.get() && InputActionCoordinator.bodyDown(mc().options.keyJump));
 	}
 }

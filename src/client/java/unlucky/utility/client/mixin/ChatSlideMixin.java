@@ -28,10 +28,10 @@ public class ChatSlideMixin {
 	private static final float SLIDE_PX = 12f;
 
 	private static final String EXTRACT = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;"
-			+ "Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+			+ "Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
 
 	@Inject(method = EXTRACT, at = @At("HEAD"))
-	private void unlucky$slideIn(GuiGraphicsExtractor graphics, Font font, int a, int b, int c,
+	private void unlucky$slideIn(GuiGraphicsExtractor graphics, Font font, int ticks,
 			ChatComponent.DisplayMode mode, boolean restricted, CallbackInfo ci) {
 		boolean focused = ((ChatComponent) (Object) this).isChatFocused();
 		ChatAnim.noteOpen(focused);
@@ -40,7 +40,7 @@ public class ChatSlideMixin {
 	}
 
 	@Inject(method = EXTRACT, at = @At("RETURN"))
-	private void unlucky$slideOut(GuiGraphicsExtractor graphics, Font font, int a, int b, int c,
+	private void unlucky$slideOut(GuiGraphicsExtractor graphics, Font font, int ticks,
 			ChatComponent.DisplayMode mode, boolean restricted, CallbackInfo ci) {
 		graphics.pose().popMatrix();
 	}

@@ -33,7 +33,7 @@ public final class NotificationManager {
 		int nameColor = hud.notificationColor.get() | 0xFF000000; // force opaque so the name is readable
 		mc.gui.toastManager().addToast(new UnluckyToast(header, title, icon, nameColor));
 		if (hud.notificationSound.get()) {
-			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN, 1.0f));
+			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN));
 		}
 	}
 }

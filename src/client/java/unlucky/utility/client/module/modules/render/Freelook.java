@@ -1,8 +1,8 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
-import net.minecraft.util.Mth;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
@@ -69,7 +69,7 @@ public class Freelook extends Module {
 	public void turn(double dx, double dy) {
 		double s = 0.15 * sensitivity.get();
 		yaw += (float) (dx * s);
-		pitch = Mth.clamp(pitch + (float) (dy * s), -90.0f, 90.0f);
+		pitch = MathUtil.clamp(pitch + (float) (dy * s), -90.0f, 90.0f);
 	}
 
 	public float renderYaw() {

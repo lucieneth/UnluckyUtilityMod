@@ -1,6 +1,5 @@
 package unlucky.utility.client.mixin;
 
-import java.util.Optional;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Minecraft;
@@ -8,7 +7,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
@@ -34,6 +33,7 @@ import unlucky.utility.client.module.modules.combat.Dodge;
 import unlucky.utility.client.module.modules.misc.GamemodeNotifier;
 import unlucky.utility.client.module.modules.misc.SoundLocator;
 import unlucky.utility.client.module.modules.movement.Velocity;
+import unlucky.utility.client.module.modules.movement.Line;
 import unlucky.utility.client.module.modules.movement.LongJump;
 import unlucky.utility.client.module.modules.movement.Speed;
 import unlucky.utility.client.module.modules.player.AutoFish;
@@ -80,6 +80,7 @@ public class ClientPacketListenerMixin {
 		}
 		UnluckyClient.INSTANCE.modules.get(NoRotate.class).onCorrection();
 		UnluckyClient.INSTANCE.modules.get(LongJump.class).onCorrection();
+		UnluckyClient.INSTANCE.modules.get(Line.class).onCorrection();
 		UnluckyClient.INSTANCE.modules.get(Speed.class).onCorrection();
 	}
 
@@ -105,6 +106,9 @@ public class ClientPacketListenerMixin {
 		var baseFinder = UnluckyClient.INSTANCE.modules
 				.get(unlucky.utility.client.module.modules.world.BaseFinder.class);
 		if (baseFinder.isEnabled()) baseFinder.onChunkLoaded(packet);
+		var caveFinder = UnluckyClient.INSTANCE.modules
+				.get(unlucky.utility.client.module.modules.world.CaveFinder.class);
+		if (caveFinder.isEnabled()) caveFinder.onChunkLoaded(packet);
 	}
 
 	@Inject(method = "handleForgetLevelChunk", at = @At("TAIL"))
@@ -190,11 +194,11 @@ public class ClientPacketListenerMixin {
 		// HEAD runs once on the netty thread before the thread-check reschedules;
 		// only act on the main-thread pass, where the item entity is still intact
 		if (!mc.isSameThread() || mc.player == null || mc.level == null
-				|| packet.getPlayerId() != mc.player.getId()) {
+				|| packet.playerId() != mc.player.getId()) {
 			return;
 		}
-		if (mc.level.getEntity(packet.getItemId()) instanceof ItemEntity item && !item.getItem().isEmpty()) {
-			UnluckyClient.INSTANCE.hud.itemPickups().onPickup(item.getItem(), packet.getAmount());
+		if (mc.level.getEntity(packet.itemId()) instanceof ItemEntity item && !item.getItem().isEmpty()) {
+			UnluckyClient.INSTANCE.hud.itemPickups().onPickup(item.getItem(), packet.amount());
 		}
 	}
 
@@ -206,10 +210,17 @@ public class ClientPacketListenerMixin {
 		entity.lerpMotion(velocity.attackKnockback(entity, motion));
 	}
 
-	@ModifyExpressionValue(method = "handleExplosion", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/network/protocol/game/ClientboundExplodePacket;playerKnockback()Ljava/util/Optional;"))
-	private Optional<Vec3> unlucky$scaleExplosion(Optional<Vec3> original, ClientboundExplodePacket packet) {
-		Velocity velocity = UnluckyClient.INSTANCE.modules.get(Velocity.class);
-		return original.map(velocity::explosionKnockback);
+	// 26.4 dropped playerKnockback from ClientboundExplodePacket: ServerExplosion now sends the
+	// push separately as ClientboundAddEntityMotionPacket, an impulse added to current motion
+	// (still additive, so explosionKnockback's plain multiply stays right). Explosions are its
+	// only sender today; the id check keeps a future non-player use of it from being scaled.
+	@ModifyExpressionValue(method = "handleAddEntityMotion", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/network/protocol/game/ClientboundAddEntityMotionPacket;impulse()Lnet/minecraft/world/phys/Vec3;"))
+	private Vec3 unlucky$scaleExplosion(Vec3 original, ClientboundAddEntityMotionPacket packet) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || packet.id() != mc.player.getId()) {
+			return original;
+		}
+		return UnluckyClient.INSTANCE.modules.get(Velocity.class).explosionKnockback(original);
 	}
 }

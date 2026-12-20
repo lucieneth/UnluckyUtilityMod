@@ -1,10 +1,10 @@
 package unlucky.utility.client.util.tooltip;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
@@ -61,14 +61,14 @@ public class MapPreviewComponent implements ClientTooltipComponent {
 		pose.pushMatrix();
 		pose.translate(x, y);
 		pose.scale(SCALE, SCALE);
-		g.blit(RenderPipelines.GUI_TEXTURED, FRAME_TEX, 0, 0, 0.0f, 0.0f, FRAME_NATIVE, FRAME_NATIVE, FRAME_NATIVE, FRAME_NATIVE, WHITE);
+		g.blit(GuiPipeline.TEXTURED, FRAME_TEX, 0, 0, 0.0f, 0.0f, FRAME_NATIVE, FRAME_NATIVE, FRAME_NATIVE, FRAME_NATIVE, WHITE);
 		pose.popMatrix();
 		// map content inside the border
 		Identifier tex = mc.getMapTextureManager().prepareMapTexture(mapId, data);
 		pose.pushMatrix();
 		pose.translate(x + INSET, y + INSET);
 		pose.scale(SCALE, SCALE);
-		g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0f, 0.0f, MAP_NATIVE, MAP_NATIVE, MAP_NATIVE, MAP_NATIVE, WHITE);
+		g.blit(GuiPipeline.TEXTURED, tex, 0, 0, 0.0f, 0.0f, MAP_NATIVE, MAP_NATIVE, MAP_NATIVE, MAP_NATIVE, WHITE);
 		pose.popMatrix();
 	}
 }

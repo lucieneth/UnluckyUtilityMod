@@ -8,7 +8,8 @@ import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.NumberSetting;
-import unlucky.utility.client.util.MoveUtil;
+import unlucky.utility.client.util.MoveUtil;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** Collision-aware flight for the boat currently controlled by the local player. */
 public class BoatFly extends Module {
@@ -68,9 +69,9 @@ public class BoatFly extends Module {
 			z = previous.z;
 		}
 		double y = -fallSpeed.get();
-		if (mc().options.keyJump.isDown()) {
+		if (InputActionCoordinator.bodyDown(mc().options.keyJump)) {
 			y = verticalSpeed.get();
-		} else if (mc().options.keySprint.isDown()) {
+		} else if (InputActionCoordinator.bodyDown(mc().options.keySprint)) {
 			y = -verticalSpeed.get();
 		}
 		if (ceiling.get() > 0.0 && boat.getY() >= ceiling.get() && y > 0.0) y = 0.0;

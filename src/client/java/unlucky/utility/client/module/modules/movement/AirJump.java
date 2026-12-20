@@ -7,7 +7,8 @@ import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.NumberSetting;
-import unlucky.utility.client.util.MovementActionCoordinator;
+import unlucky.utility.client.util.MovementActionCoordinator;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** Manual repeated air jump or a lightweight maintained activation altitude. */
 public class AirJump extends Module {
@@ -32,7 +33,7 @@ public class AirJump extends Module {
 
 	@Override public void onTick() {
 		if (mc().player == null) return;
-		boolean jump = mc().options.keyJump.isDown();
+		boolean jump = InputActionCoordinator.bodyDown(mc().options.keyJump);
 		if (cooldownTicks > 0) cooldownTicks--;
 		if (blocked()) { jumpWasDown = jump; return; }
 		if (mode.is("Manual")) {

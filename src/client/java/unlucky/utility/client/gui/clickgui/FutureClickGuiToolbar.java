@@ -1,9 +1,9 @@
 package unlucky.utility.client.gui.clickgui;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.UnluckyClientMod;
@@ -97,7 +97,7 @@ public final class FutureClickGuiToolbar {
 			if (close && isHover) {
 				iconColor = 0xFFFF8585;
 			}
-			g.blit(RenderPipelines.GUI_TEXTURED, ICONS[i], cellX + (cellW - ICON) / 2,
+			g.blit(GuiPipeline.TEXTURED, ICONS[i], cellX + (cellW - ICON) / 2,
 					cellY + (CELL - ICON) / 2, 0.0f, 0.0f, ICON, ICON, ICON, ICON, iconColor);
 			if (i < LABELS.length - 1) {
 				Render2D.rect(g, barX + 3, cellY + CELL, BAR_W - 6, 1, FuturePalette.seam(112));

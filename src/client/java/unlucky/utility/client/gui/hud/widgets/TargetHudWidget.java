@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -281,7 +281,7 @@ public class TargetHudWidget extends HudWidget {
 		if (!effects.isEmpty()) {
 			int px = getX() + PAD;
 			for (MobEffectInstance effect : effects) {
-				g.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(effect.getEffect()),
+				g.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(effect.getEffect()),
 						px, potionY, 16, 16, ARGB.white(a));
 				if (effect.getAmplifier() > 0) {
 					String lvl = Integer.toString(effect.getAmplifier() + 1);

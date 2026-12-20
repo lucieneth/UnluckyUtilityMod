@@ -283,13 +283,13 @@ public final class PlacementExecutor {
 			return false;
 		}
 		player.setYRot(nextYaw);
-		player.setXRot(Mth.clamp(nextPitch, -90.0f, 90.0f));
+		player.setXRot(MathUtil.clamp(nextPitch, -90.0f, 90.0f));
 		return Math.abs(Mth.wrapDegrees(solution.yaw() - nextYaw)) < 1.0f
 				&& Math.abs(solution.pitch() - nextPitch) < 1.0f;
 	}
 
 	private static float approach(float from, float to, float speed) {
-		return from + Mth.clamp(Mth.wrapDegrees(to - from), -speed, speed);
+		return from + MathUtil.clamp(Mth.wrapDegrees(to - from), -speed, speed);
 	}
 
 	// ---- material ----------------------------------------------------------
@@ -411,7 +411,7 @@ public final class PlacementExecutor {
 		int base = ColorUtil.alpha(color);
 		for (Map.Entry<BlockPos, Long> entry : placed.entrySet()) {
 			double life = 1.0 - (double) (now - entry.getValue()) / FADE_MS;
-			int alpha = (int) (base * Mth.clamp(life, 0.0, 1.0));
+			int alpha = (int) (base * MathUtil.clamp(life, 0.0, 1.0));
 			Render3D.blockBox(entry.getKey(), ColorUtil.withAlpha(color, alpha), 1.5f,
 					ColorUtil.withAlpha(color, Math.max(0, alpha / 4)), true);
 		}

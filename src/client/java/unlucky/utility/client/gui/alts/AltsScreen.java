@@ -170,8 +170,11 @@ public class AltsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-		super.extractRenderState(g, mouseX, mouseY, a);
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
+		super.extractRenderState(g);
 		String t = title.getString();
 		Render2D.text(g, t, (width - Render2D.width(t)) / 2, 16, 0xFFFFFFFF);
 		if (AltManager.accounts().isEmpty() && status.isEmpty()) {

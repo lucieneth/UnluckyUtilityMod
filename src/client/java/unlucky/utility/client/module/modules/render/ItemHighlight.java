@@ -12,7 +12,7 @@ import unlucky.utility.client.util.ColorUtil;
  * Paints a flat colour behind chosen items wherever a container is open, so a
  * shulker full of junk still shows the two stacks you came for at a glance.
  *
- * <p>Drawn from {@code AbstractContainerScreen.extractSlot}, which every slot in
+ * <p>Drawn from {@code SlotWidget.extractWidgetRenderState} (SlotWidgetMixin), which every slot in
  * every menu goes through — the player inventory row included, and the creative
  * tabs with it. That is one hook for the whole feature; matching the item and
  * picking the colour is all this class does.

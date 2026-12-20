@@ -12,6 +12,7 @@ import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.util.MoveUtil;
 import unlucky.utility.client.util.Render3D;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Sneak's edge lock without the sneak.
@@ -170,7 +171,7 @@ public class SafeWalk extends Module {
 		if (!sneakStateAllows(player)) {
 			return VANILLA;
 		}
-		if (pauseWhileJumping.get() && (mc().options.keyJump.isDown() || !player.onGround())) {
+		if (pauseWhileJumping.get() && (InputActionCoordinator.bodyDown(mc().options.keyJump) || !player.onGround())) {
 			return VANILLA;
 		}
 		Vec3 direction = heading(player);

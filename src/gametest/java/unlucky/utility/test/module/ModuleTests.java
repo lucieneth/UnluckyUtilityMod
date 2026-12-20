@@ -14,6 +14,7 @@ public final class ModuleTests {
 			new VisualsTest(),
 			new RainbowEnchantTest(),
 			new AutomationTest(),
+			new LineTest(),
 			new HeldAttacksTest(),
 			new InfiniteInteractTest(),
 			new ElytraMaceTest());

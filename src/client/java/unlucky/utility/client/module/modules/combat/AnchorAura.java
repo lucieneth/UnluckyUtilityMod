@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -492,9 +493,9 @@ public class AnchorAura extends Module {
 		float wantedPitch = (float) (-(Mth.atan2(delta.y, horizontal) * Mth.RAD_TO_DEG));
 		float speed = rotationSpeed.getFloat();
 		float yaw = player.getYRot()
-				+ Mth.clamp(Mth.wrapDegrees(wantedYaw - player.getYRot()), -speed, speed);
-		float pitch = Mth.clamp(player.getXRot()
-				+ Mth.clamp(wantedPitch - player.getXRot(), -speed, speed), -90.0f, 90.0f);
+				+ MathUtil.clamp(Mth.wrapDegrees(wantedYaw - player.getYRot()), -speed, speed);
+		float pitch = MathUtil.clamp(player.getXRot()
+				+ MathUtil.clamp(wantedPitch - player.getXRot(), -speed, speed), -90.0f, 90.0f);
 		if (!RotationManager.rotateIfAllowed(yaw, pitch, RotationManager.PRIORITY_FUNCTIONAL)) {
 			return false;
 		}
@@ -542,7 +543,7 @@ public class AnchorAura extends Module {
 		}
 		for (var entry : fading.entrySet()) {
 			double life = 1.0 - (double) (now - entry.getValue()) / FADE_MS;
-			int alpha = (int) (bestColor.alpha() * Mth.clamp(life, 0.0, 1.0));
+			int alpha = (int) (bestColor.alpha() * MathUtil.clamp(life, 0.0, 1.0));
 			Render3D.blockBox(entry.getKey(), ColorUtil.withAlpha(bestColor.get(), alpha), 1.5f,
 					ColorUtil.withAlpha(bestColor.get(), Math.max(0, alpha / 4)), true);
 		}

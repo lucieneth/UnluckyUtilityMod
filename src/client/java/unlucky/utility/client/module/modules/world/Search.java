@@ -1,15 +1,17 @@
 package unlucky.utility.client.module.modules.world;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -29,6 +31,7 @@ import unlucky.utility.client.settings.ColorSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.Render3D;
+import unlucky.utility.client.util.SightFilter;
 
 /**
  * Finds any block you pick and boxes it through walls. Built on the ESP stack:
@@ -68,17 +71,43 @@ public class Search extends Module {
 	private final List<BlockPos> results = new ArrayList<>();
 	private final List<AABB> boxes = new ArrayList<>();
 	private final List<BlockPos> building = new ArrayList<>();
-	private final Deque<Long> pending = new ArrayDeque<>(); // packed ChunkPos still to scan this cycle
+	private final LongArrayFIFOQueue pending = new LongArrayFIFOQueue(); // packed ChunkPos still to scan this cycle
+	private final List<AABB> boxScratch = new ArrayList<>();
 
-	// occlusion scratch (see StorageESP: the prefilter keeps the cull O(k), not O(n))
-	private final List<AABB> occluderScratch = new ArrayList<>();
-	private final List<AABB> relevantScratch = new ArrayList<>();
+	// chunk offsets of the scan ring as (dx, dz) pairs, nearest first; depends only on the range
+	private int[] ringOffsets = new int[0];
+	private int ringRange = -1;
+
+	// Narrows the boxes one result is clipped against to the few between it and
+	// the eye, so thousands of results don't each get tested against all the rest.
+	private final SightFilter sight = new SightFilter();
+	// Which boxes are hidden behind other boxes. That depends only on the boxes and
+	// the eye, so it is worked out again when one of them changes — not on every
+	// tick spent standing still.
+	private boolean[] hidden = new boolean[0];
+	private Vec3 lastOcclusionEye;
+	private boolean occlusionDirty = true;
+	// Block names for the labels, per block: resolving the translation for every
+	// box on every tick builds the same strings over and over. Dropped whenever
+	// the loaded language changes.
+	private final Map<Block, String> labelCache = new IdentityHashMap<>();
+	private Language labelLanguage;
 	// Geometry is expensive to clip, but only changes when the result set, camera
 	// position or occlusion setting changes. Re-emitting it each tick is cheap.
 	private final List<Render3D.BoxGeom> geomCache = new ArrayList<>();
+	// Which cached shapes were clipped from lastGeomCamera. A box that was hidden
+	// at that moment has none yet, and gets its own the tick it comes into view.
+	private boolean[] geomValid = new boolean[0];
 	private Vec3 lastGeomCamera;
 	private boolean lastCull;
 	private boolean geometryDirty = true;
+	// A finished scan pass redraws the boxes from wherever the camera is by then.
+	// When the pass found the same boxes, the camera has not moved and the ground
+	// under them is as it was, that redraw would give the shapes already cached.
+	private boolean republished;
+	// Whether each box rested on a solid block when its shape was clipped: the one
+	// thing a shape takes from the world rather than from the boxes and the camera.
+	private boolean[] grounded = new boolean[0];
 	private static final double GEOM_INVALIDATE_DIST_SQ = 0.2 * 0.2;
 
 	private Level lastLevel;
@@ -110,6 +139,9 @@ public class Search extends Module {
 		geomCache.clear();
 		lastGeomCamera = null;
 		geometryDirty = true;
+		republished = false;
+		lastOcclusionEye = null;
+		occlusionDirty = true;
 	}
 
 	@Override
@@ -158,7 +190,7 @@ public class Search extends Module {
 		int processed = 0;
 		long deadline = System.nanoTime() + TICK_BUDGET_NANOS;
 		while (!pending.isEmpty() && processed < MAX_CHUNKS_PER_TICK && System.nanoTime() < deadline) {
-			long packed = pending.poll();
+			long packed = pending.dequeueLong();
 			scanChunk(ChunkPos.getX(packed), ChunkPos.getZ(packed), cap);
 			processed++;
 			if (building.size() >= cap) {
@@ -183,15 +215,23 @@ public class Search extends Module {
 		ChunkPos center = mc().player.chunkPosition();
 		int cx = center.x();
 		int cz = center.z();
-		List<int[]> ring = new ArrayList<>();
-		for (int dx = -r; dx <= r; dx++) {
-			for (int dz = -r; dz <= r; dz++) {
-				ring.add(new int[]{dx, dz});
+		if (r != ringRange) {
+			List<int[]> ring = new ArrayList<>();
+			for (int dx = -r; dx <= r; dx++) {
+				for (int dz = -r; dz <= r; dz++) {
+					ring.add(new int[]{dx, dz});
+				}
 			}
+			ring.sort(java.util.Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
+			ringOffsets = new int[ring.size() * 2];
+			for (int i = 0; i < ring.size(); i++) {
+				ringOffsets[i * 2] = ring.get(i)[0];
+				ringOffsets[i * 2 + 1] = ring.get(i)[1];
+			}
+			ringRange = r;
 		}
-		ring.sort(java.util.Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
-		for (int[] o : ring) {
-			pending.add(ChunkPos.pack(cx + o[0], cz + o[1]));
+		for (int i = 0; i < ringOffsets.length; i += 2) {
+			pending.enqueue(ChunkPos.pack(cx + ringOffsets[i], cz + ringOffsets[i + 1]));
 		}
 	}
 
@@ -231,15 +271,41 @@ public class Search extends Module {
 		// A section scan is deterministic but not distance-ordered inside a chunk.
 		// Sorting once per completed pass keeps the result cap and optional tracers
 		// focused on the nearest useful finds rather than an arbitrary Y/Z order.
-		results.sort(java.util.Comparator.comparingDouble(pos ->
-				Vec3.atCenterOf(pos).distanceToSqr(mc().player.position())));
-		boxes.clear();
+		Vec3 player = mc().player.position();
+		double px = player.x, py = player.y, pz = player.z;
+		// squared distance from the block's center, as Vec3.atCenterOf(pos).distanceToSqr(player) computes it
+		results.sort(java.util.Comparator.comparingDouble(pos -> {
+			double dx = px - (pos.getX() + 0.5);
+			double dy = py - (pos.getY() + 0.5);
+			double dz = pz - (pos.getZ() + 0.5);
+			return dx * dx + dy * dy + dz * dz;
+		}));
+		boxScratch.clear();
 		for (BlockPos pos : results) {
 			VoxelShape shape = mc().level.getBlockState(pos).getShape(mc().level, pos);
-			boxes.add(shape.isEmpty() ? new AABB(pos).deflate(0.01) : shape.bounds().move(pos).inflate(0.002));
+			boxScratch.add(shape.isEmpty() ? new AABB(pos).deflate(0.01) : shape.bounds().move(pos).inflate(0.002));
 		}
-		geomCache.clear();
-		geometryDirty = true;
+		// most passes find exactly what the last one did: only a different set of
+		// boxes can change which of them hide each other, or how they clip each other
+		if (!boxScratch.equals(boxes)) {
+			boxes.clear();
+			boxes.addAll(boxScratch);
+			sight.setBoxes(boxes);
+			occlusionDirty = true;
+			geometryDirty = true;
+		}
+		boxScratch.clear();
+		republished = true;
+	}
+
+	/** True when the block under a result was placed or broken since that result's shape was clipped. */
+	private boolean groundChanged() {
+		for (int i = 0, n = Math.min(boxes.size(), geomValid.length); i < n; i++) {
+			if (geomValid[i] && Render3D.onGround(boxes.get(i)) != grounded[i]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void render() {
@@ -252,57 +318,75 @@ public class Search extends Module {
 		boolean through = throughWalls.get();
 		Vec3 eye = mc().player.getEyePosition();
 		Vec3 camera = mc().gameRenderer.mainCamera().position();
-		if (cull) {
-			occluderScratch.clear();
-			occluderScratch.addAll(boxes);
+		if (cull && (occlusionDirty || !eye.equals(lastOcclusionEye))) {
+			if (hidden.length < boxes.size()) {
+				hidden = new boolean[boxes.size()];
+			}
+			for (int i = 0; i < boxes.size(); i++) {
+				AABB box = boxes.get(i);
+				hidden[i] = Render3D.occluded(box, eye, sight.relevant(box, eye));
+			}
+			lastOcclusionEye = eye;
+			occlusionDirty = false;
+		}
+		boolean showTracers = tracers.get();
+		boolean showLabels = labels.get();
+		if (showLabels && Language.getInstance() != labelLanguage) {
+			labelLanguage = Language.getInstance();
+			labelCache.clear();
 		}
 		boolean rebuildGeom = geometryDirty || lastGeomCamera == null || cull != lastCull
-				|| camera.distanceToSqr(lastGeomCamera) > GEOM_INVALIDATE_DIST_SQ;
+				|| camera.distanceToSqr(lastGeomCamera) > GEOM_INVALIDATE_DIST_SQ
+				|| republished && (!camera.equals(lastGeomCamera) || groundChanged());
+		republished = false;
 		if (rebuildGeom) {
 			while (geomCache.size() < boxes.size()) {
 				geomCache.add(new Render3D.BoxGeom());
 			}
+			if (geomValid.length < boxes.size()) {
+				geomValid = new boolean[boxes.size()];
+				grounded = new boolean[boxes.size()];
+			}
+			java.util.Arrays.fill(geomValid, 0, boxes.size(), false);
 			lastGeomCamera = camera;
 			lastCull = cull;
 			geometryDirty = false;
 		}
-		for (int i = 0; i < boxes.size(); i++) {
-			AABB box = boxes.get(i);
-			List<AABB> relevant = cull ? fillRelevant(box, eye) : List.of();
-			if (cull && Render3D.occluded(box, eye, relevant)) {
-				continue;
+		// one gizmo for all boxes: the game then skips the ones outside the view each frame
+		Render3D.beginBatch();
+		try {
+			for (int i = 0; i < boxes.size(); i++) {
+				AABB box = boxes.get(i);
+				if (cull && hidden[i]) {
+					continue;
+				}
+				Render3D.BoxGeom geom = geomCache.get(i);
+				if (!geomValid[i]) {
+					// Geometry clipping is camera-relative (not player-eye-relative in
+					// Freecam), just like Render3D.box's immediate path.
+					List<AABB> geomRelevant = cull ? sight.relevant(box, lastGeomCamera) : List.of();
+					Render3D.computeGeometry(box, lastGeomCamera, geomRelevant, geom);
+					grounded[i] = Render3D.onGround(box);
+					geomValid[i] = true;
+				}
+				Render3D.emitGeometry(geom, box, outline, 2.0f, fillArgb, through);
+				if (showTracers) {
+					Render3D.line(camera, box.getCenter(), tracerColor.get() | 0xFF000000, tracerWidth.getFloat(), through);
+				}
+				if (showLabels) {
+					// still read the block every tick, so a result that was mined since the scan shows what is there now
+					BlockPos pos = results.get(i);
+					Block block = mc().level.getBlockState(pos).getBlock();
+					String name = labelCache.get(block);
+					if (name == null) {
+						name = block.getName().getString();
+						labelCache.put(block, name);
+					}
+					Render3D.blockLabel(name, pos, color.get(), labelScale.getFloat());
+				}
 			}
-			Render3D.BoxGeom geom = geomCache.get(i);
-			if (rebuildGeom) {
-				// Geometry clipping is camera-relative (not player-eye-relative in
-				// Freecam), just like Render3D.box's immediate path.
-				List<AABB> geomRelevant = cull ? fillRelevant(box, camera) : List.of();
-				Render3D.computeGeometry(box, camera, geomRelevant, geom);
-			}
-			Render3D.emitGeometry(geom, box, outline, 2.0f, fillArgb, through);
-			if (tracers.get()) {
-				Render3D.line(camera, box.getCenter(), tracerColor.get() | 0xFF000000, tracerWidth.getFloat(), through);
-			}
-			if (labels.get()) Render3D.blockLabel(mc().level.getBlockState(results.get(i)).getBlock().getName().getString(), results.get(i), color.get(), labelScale.getFloat());
+		} finally {
+			Render3D.endBatch();
 		}
-	}
-
-	/** How far past the eye→target span an occluder must be to be provably irrelevant. */
-	private static final double SPAN_MARGIN = 0.25;
-
-	/** Narrows the occluder set to boxes that could actually sit on a sightline to {@code target}. */
-	private List<AABB> fillRelevant(AABB target, Vec3 eye) {
-		double minX = Math.min(eye.x, target.minX) - SPAN_MARGIN, maxX = Math.max(eye.x, target.maxX) + SPAN_MARGIN;
-		double minY = Math.min(eye.y, target.minY) - SPAN_MARGIN, maxY = Math.max(eye.y, target.maxY) + SPAN_MARGIN;
-		double minZ = Math.min(eye.z, target.minZ) - SPAN_MARGIN, maxZ = Math.max(eye.z, target.maxZ) + SPAN_MARGIN;
-		relevantScratch.clear();
-		for (AABB box : occluderScratch) {
-			if (box.maxX >= minX && box.minX <= maxX
-					&& box.maxY >= minY && box.minY <= maxY
-					&& box.maxZ >= minZ && box.minZ <= maxZ) {
-				relevantScratch.add(box);
-			}
-		}
-		return relevantScratch;
 	}
 }

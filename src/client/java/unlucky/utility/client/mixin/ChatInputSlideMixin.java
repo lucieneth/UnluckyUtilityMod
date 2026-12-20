@@ -30,13 +30,13 @@ public class ChatInputSlideMixin {
 	private static final float SLIDE_PX = 16f; // bar height + margin, so it starts fully off-screen
 	@Shadow protected EditBox input;
 
-	private static final String EXTRACT = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
+	private static final String EXTRACT = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
 	private static final String CHAT_CALL = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState("
-			+ "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;III"
+			+ "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I"
 			+ "Lnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
 
 	@Inject(method = EXTRACT, at = @At("HEAD"))
-	private void unlucky$riseBarStart(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
+	private void unlucky$riseBarStart(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		ClientCommandChatUi.prepare(input);
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(0f, unlucky$offset()); // +Y: start below rest, rise up
@@ -45,20 +45,21 @@ public class ChatInputSlideMixin {
 
 	// stop the rise before the foreground message text (green) is drawn
 	@Inject(method = EXTRACT, at = @At(value = "INVOKE", target = CHAT_CALL, shift = At.Shift.BEFORE))
-	private void unlucky$riseBarPauseForMessages(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
+	private void unlucky$riseBarPauseForMessages(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		graphics.pose().popMatrix();
 	}
 
 	// resume the rise for the EditBox + command suggestions
 	@Inject(method = EXTRACT, at = @At(value = "INVOKE", target = CHAT_CALL, shift = At.Shift.AFTER))
-	private void unlucky$riseBarResume(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
+	private void unlucky$riseBarResume(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(0f, unlucky$offset());
 	}
 
 	@Inject(method = EXTRACT, at = @At("RETURN"))
-	private void unlucky$riseBarEnd(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
-		ClientCommandChatUi.extractSuggestions(graphics, input, mouseX, mouseY);
+	private void unlucky$riseBarEnd(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		// 26.4.1: the mouse position travels on the extractor, not as parameters
+		ClientCommandChatUi.extractSuggestions(graphics, input, graphics.mouseX(), graphics.mouseY());
 		graphics.pose().popMatrix();
 	}
 

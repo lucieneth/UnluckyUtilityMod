@@ -8,7 +8,8 @@ import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.util.MoveUtil;
-import unlucky.utility.client.util.MovementActionCoordinator;
+import unlucky.utility.client.util.MovementActionCoordinator;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** One generic horizontal launch with optional glide; no server-branded packet patterns. */
 public class LongJump extends Module {
@@ -32,7 +33,7 @@ public class LongJump extends Module {
 
 	@Override public void onTick() {
 		if (mc().player == null) return;
-		boolean jump = mc().options.keyJump.isDown();
+		boolean jump = InputActionCoordinator.bodyDown(mc().options.keyJump);
 		if (!active && (autoJump.get() || activateJump.get() && jump && !jumpWasDown)
 				&& (!onlyGround.get() || mc().player.onGround())
 				&& (!requireInput.get() || MoveUtil.hasInput(mc().player))) launch();

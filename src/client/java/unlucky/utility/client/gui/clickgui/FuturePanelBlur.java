@@ -2,8 +2,6 @@ package unlucky.utility.client.gui.clickgui;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.OptionalDouble;
 
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -14,7 +12,8 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 
 /**
  * Turns Minecraft's full-frame menu blur into a clipped Future-panel blur.
@@ -116,9 +115,11 @@ public final class FuturePanelBlur {
 		GpuTextureView blurTexture = blurredCopy == null ? null : blurredCopy.getColorTextureView();
 		if (mainTexture == null || blurTexture == null) return;
 
+		// 26.4: passes declare a layout and pipelines compile per subpass. The blit pipeline has
+		// no depth state, so the pass is colour-only, as vanilla's own blitAndBlendToTexture.
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-				() -> "Unlucky Future panel blur", mainTexture, Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
-			pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.ENTITY_OUTLINE_BLIT));
+				() -> "Unlucky Future panel blur", RenderPassLayouts.COLOR_ONLY, mainTexture)) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.ENTITY_OUTLINE_BLIT, pass.activeSubpass()));
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("InSampler", blurTexture, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 			for (PanelBounds panel : PANELS) {

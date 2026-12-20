@@ -67,7 +67,7 @@ public final class AccountSwitcher {
 			// service is the new entry point. Vanilla builds one at startup and keeps it
 			// in a local, so there is none to borrow — one per switch is the cost, and a
 			// switch is a deliberate, rare action.
-			UserApiService api = MinecraftServicesDiscoveryService.create(mc.getProxy(), true)
+			UserApiService api = MinecraftServicesDiscoveryService.create(mc.getProxy(), true, net.minecraft.SharedConstants.getCurrentVersion().id())
 					.createUserApiService(account.accessToken());
 			accessor.unlucky$setUserApiService(api);
 			accessor.unlucky$setUserPropertiesFuture(CompletableFuture.supplyAsync(() -> {

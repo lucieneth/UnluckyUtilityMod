@@ -42,7 +42,7 @@ public class PeekScreen extends ShulkerBoxScreen {
 	}
 
 	@Override
-	protected void slotClicked(Slot slot, int slotId, int buttonNum, ContainerInput containerInput) {
+	protected void slotClicked(net.minecraft.client.gui.components.inventory.SlotWidget slot, int slotId, int buttonNum, ContainerInput containerInput) {
 		// look, don't touch
 	}
 }

@@ -1,10 +1,10 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -271,7 +271,7 @@ public class BlockOutline extends Module {
 		}
 		double reach = Math.max(1.0, mc().player.blockInteractionRange());
 		double distance = Vec3.atCenterOf(pos).distanceTo(mc().gameRenderer.mainCamera().position());
-		float fade = (float) Mth.clamp(1.0 - (distance / reach - 0.6) / 0.4, 0.15, 1.0);
+		float fade = (float) MathUtil.clamp(1.0 - (distance / reach - 0.6) / 0.4, 0.15, 1.0);
 		return ColorUtil.multiplyAlpha(color, fade);
 	}
 

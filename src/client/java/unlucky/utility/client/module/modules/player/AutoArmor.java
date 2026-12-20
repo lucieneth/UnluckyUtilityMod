@@ -189,6 +189,10 @@ public class AutoArmor extends Module {
 		if (slot == EquipmentSlot.CHEST && worn.is(Items.ELYTRA) && !elytraReplaceable(player)) {
 			return false;
 		}
+		// FreezeGuard's leather piece stays on until it takes it off again.
+		if (UnluckyClient.INSTANCE.modules.get(FreezeGuard.class).holdsSlot(slot)) {
+			return false;
+		}
 
 		Candidate best = bestCandidate(player, slot, preferences);
 		float wornScore = worn.isEmpty() ? -1.0f : EquipmentScorer.score(worn, slot, preferences);

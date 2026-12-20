@@ -13,6 +13,7 @@ import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.util.EquipmentScorer;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Puts a glide back on after something took it off you.
@@ -173,7 +174,7 @@ public class ElytraRecast extends Module {
 		if (player.isPassenger() || player.onClimbable() || player.isSpectator()) {
 			return false;
 		}
-		if (trigger.is("Jump held") && !mc().options.keyJump.isDown()) {
+		if (trigger.is("Jump held") && !InputActionCoordinator.bodyDown(mc().options.keyJump)) {
 			return false;
 		}
 		if (pauseInWater.get() && (player.isInWater() || player.isInLava())) {

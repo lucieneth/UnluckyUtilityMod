@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,9 +24,9 @@ import unlucky.utility.client.util.GlintTint;
 @Mixin(RenderSetup.class)
 public class RenderSetupMixin {
 	@WrapOperation(method = "prepareTextures", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/texture/TextureManager;getTexture(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;"))
-	private AbstractTexture unlucky$tintGlint(TextureManager textures, Identifier location,
-			Operation<AbstractTexture> original) {
+			target = "Lnet/minecraft/client/renderer/texture/TextureManager;getTexture(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle;"))
+	private TextureHandle unlucky$tintGlint(TextureManager textures, Identifier location,
+			Operation<TextureHandle> original) {
 		return GlintTint.swap(location, original.call(textures, location));
 	}
 }

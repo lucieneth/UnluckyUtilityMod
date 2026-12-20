@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import unlucky.utility.client.module.modules.render.Slice;
 import unlucky.utility.client.module.modules.render.XRay;
 
 /**
@@ -46,5 +47,25 @@ public abstract class SodiumLightDataAccessMixin {
 		}
 		return packBL(15) | packSL(15) | packLU(15) | packAO(1.0f) | packEM(false)
 				| packOP(unpackOP(word)) | packFO(unpackFO(word)) | packFC(unpackFC(word));
+	}
+
+	/**
+	 * Slice: the cut-away positions are air to the mesher but really the inside of rock, so
+	 * the faces looking into them would mesh black. Raise the block-light field of the word
+	 * there, leaving every other field alone.
+	 *
+	 * <p>The field is found through {@code packBL} rather than a shadowed unpack helper: one
+	 * more {@link Shadow} that failed to resolve would take the XRay handler above down with
+	 * it, and {@code packBL(15)} is the field's mask wherever Sodium decides to put it.
+	 */
+	@ModifyReturnValue(method = "compute(III)I", at = @At("RETURN"), remap = false, require = 0)
+	private int unlucky$sliceCutLight(int word, int x, int y, int z) {
+		int light = Slice.cutLightAt(x, y, z);
+		if (light <= 0) {
+			return word;
+		}
+		int mask = packBL(15);
+		int target = packBL(light);
+		return (word & mask) < target ? (word & ~mask) | target : word;
 	}
 }

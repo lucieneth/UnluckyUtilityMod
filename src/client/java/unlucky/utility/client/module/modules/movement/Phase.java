@@ -8,7 +8,8 @@ import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.BooleanSetting;
-import unlucky.utility.client.settings.NumberSetting;
+import unlucky.utility.client.settings.NumberSetting;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** Client no-clip with either live packets or one deferred teleport on disable. */
 public class Phase extends Module {
@@ -47,23 +48,23 @@ public class Phase extends Module {
 		if (player == null) {
 			return;
 		}
-		if (requireSneak.get() && !mc().options.keyShift.isDown()) {
+		if (requireSneak.get() && !InputActionCoordinator.bodyDown(mc().options.keyShift)) {
 			player.noPhysics = false;
 			player.setDeltaMovement(Vec3.ZERO);
 			return;
 		}
 		player.noPhysics = true;
-		double multiplier = mc().options.keySprint.isDown() ? sprintMultiplier.get() : 1.0;
+		double multiplier = InputActionCoordinator.bodyDown(mc().options.keySprint) ? sprintMultiplier.get() : 1.0;
 		double yaw = Math.toRadians(player.getYRot());
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(forward.z, 0, -forward.x);
 		Vec3 movement = Vec3.ZERO;
-		if (mc().options.keyUp.isDown()) movement = movement.add(forward.scale(horizontalSpeed.get()));
-		if (mc().options.keyDown.isDown()) movement = movement.subtract(forward.scale(horizontalSpeed.get()));
-		if (mc().options.keyRight.isDown()) movement = movement.add(right.scale(horizontalSpeed.get()));
-		if (mc().options.keyLeft.isDown()) movement = movement.subtract(right.scale(horizontalSpeed.get()));
-		if (mc().options.keyJump.isDown()) movement = movement.add(0, verticalSpeed.get(), 0);
-		if (mc().options.keyShift.isDown()) movement = movement.add(0, -verticalSpeed.get(), 0);
+		if (InputActionCoordinator.bodyDown(mc().options.keyUp)) movement = movement.add(forward.scale(horizontalSpeed.get()));
+		if (InputActionCoordinator.bodyDown(mc().options.keyDown)) movement = movement.subtract(forward.scale(horizontalSpeed.get()));
+		if (InputActionCoordinator.bodyDown(mc().options.keyRight)) movement = movement.add(right.scale(horizontalSpeed.get()));
+		if (InputActionCoordinator.bodyDown(mc().options.keyLeft)) movement = movement.subtract(right.scale(horizontalSpeed.get()));
+		if (InputActionCoordinator.bodyDown(mc().options.keyJump)) movement = movement.add(0, verticalSpeed.get(), 0);
+		if (InputActionCoordinator.bodyDown(mc().options.keyShift)) movement = movement.add(0, -verticalSpeed.get(), 0);
 		if (maxDistance.get() > 0.0 && startPos != null
 				&& startPos.distanceTo(player.position().add(movement)) > maxDistance.get()) movement = Vec3.ZERO;
 		player.setDeltaMovement(movement.scale(multiplier));

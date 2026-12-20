@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -178,7 +179,7 @@ public class ElytraTarget extends Module {
 		float wantedPitch = (float) (-(Mth.atan2(delta.y, horizontal) * Mth.RAD_TO_DEG));
 		float speed = rotationSpeed.getFloat();
 		float yaw = approach(player.getYRot(), wantedYaw, speed);
-		float pitch = Mth.clamp(approach(player.getXRot(), wantedPitch, speed), -90.0f, 90.0f);
+		float pitch = MathUtil.clamp(approach(player.getXRot(), wantedPitch, speed), -90.0f, 90.0f);
 
 		if (!RotationManager.rotateIfAllowed(yaw, pitch, RotationManager.PRIORITY_PLACEMENT)) {
 			return false;
@@ -238,6 +239,6 @@ public class ElytraTarget extends Module {
 	}
 
 	private static float approach(float current, float wanted, float max) {
-		return current + Mth.clamp(Mth.wrapDegrees(wanted - current), -max, max);
+		return current + MathUtil.clamp(Mth.wrapDegrees(wanted - current), -max, max);
 	}
 }

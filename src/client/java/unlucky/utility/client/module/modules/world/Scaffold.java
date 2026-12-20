@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.world;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -25,6 +26,7 @@ import unlucky.utility.client.util.MoveUtil;
 import unlucky.utility.client.util.PlacementExecutor;
 import unlucky.utility.client.util.PlacementSolver;
 import unlucky.utility.client.util.RotationManager;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Builds the floor while the player bridges, towers, or walks down one block at a time.
@@ -266,7 +268,7 @@ public class Scaffold extends Module {
 
 	private void tower(LocalPlayer player) {
 		clearDescend();
-		if (!mc().options.keyJump.isDown()
+		if (!InputActionCoordinator.bodyDown(mc().options.keyJump)
 				|| (!towerMoving.get() && MoveUtil.hasInput(player))) {
 			executor.release();
 			return;
@@ -296,7 +298,7 @@ public class Scaffold extends Module {
 	}
 
 	private void descend(LocalPlayer player) {
-		if (!mc().options.keyShift.isDown()) {
+		if (!InputActionCoordinator.bodyDown(mc().options.keyShift)) {
 			clearDescend();
 			executor.release();
 			return;
@@ -371,7 +373,7 @@ public class Scaffold extends Module {
 			return -1;
 		}
 		String active = activeMode();
-		if (active.equals("Descend") && mc().options.keyShift.isDown()) {
+		if (active.equals("Descend") && InputActionCoordinator.bodyDown(mc().options.keyShift)) {
 			return descendReady ? 0 : (edgeSafeDescend.get() || pauseNoSupport.get() ? 1 : -1);
 		}
 		if (active.equals("Bridge") && safeWalk.get()) {
@@ -384,10 +386,10 @@ public class Scaffold extends Module {
 		if (!mode.is("Smart")) {
 			return mode.get();
 		}
-		if (jumpTower.get() && mc().options.keyJump.isDown()) {
+		if (jumpTower.get() && InputActionCoordinator.bodyDown(mc().options.keyJump)) {
 			return "Tower";
 		}
-		if (sneakDescend.get() && mc().options.keyShift.isDown()) {
+		if (sneakDescend.get() && InputActionCoordinator.bodyDown(mc().options.keyShift)) {
 			return "Descend";
 		}
 		return "Bridge";
@@ -425,8 +427,8 @@ public class Scaffold extends Module {
 
 	private static void moveTowardCentre(LocalPlayer player, BlockPos support) {
 		Vec3 velocity = player.getDeltaMovement();
-		double dx = Mth.clamp(support.getX() + 0.5 - player.getX(), -0.12, 0.12);
-		double dz = Mth.clamp(support.getZ() + 0.5 - player.getZ(), -0.12, 0.12);
+		double dx = MathUtil.clamp(support.getX() + 0.5 - player.getX(), -0.12, 0.12);
+		double dz = MathUtil.clamp(support.getZ() + 0.5 - player.getZ(), -0.12, 0.12);
 		player.setDeltaMovement(dx, velocity.y, dz);
 	}
 

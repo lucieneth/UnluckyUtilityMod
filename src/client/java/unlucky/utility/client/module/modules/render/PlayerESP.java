@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -191,14 +192,14 @@ public class PlayerESP extends Module {
 				drawBox(g, x, y, w, h, targetBoxColor);
 			}
 			if (healthBar.get()) {
-				float fraction = Mth.clamp(player.getHealth() / player.getMaxHealth(), 0.0f, 1.0f);
+				float fraction = MathUtil.clamp(player.getHealth() / player.getMaxHealth(), 0.0f, 1.0f);
 				int barHeight = (int) (h * fraction);
 				Render2D.rect(g, x - 4, y - 1, 2, h + 2, 0xC0101010);
 				Render2D.rect(g, x - 4, y + h + 1 - barHeight, 2, barHeight,
 						ColorUtil.lerp(0xFFFF4040, 0xFF40FF60, fraction));
 			}
 			if (armorBar.get()) {
-				float fraction = Mth.clamp(player.getArmorValue() / 20.0f, 0.0f, 1.0f);
+				float fraction = MathUtil.clamp(player.getArmorValue() / 20.0f, 0.0f, 1.0f);
 				if (fraction > 0) {
 					int barHeight = (int) (h * fraction);
 					Render2D.rect(g, x + w + 2, y - 1, 2, h + 2, 0xC0101010);

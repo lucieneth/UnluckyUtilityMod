@@ -3,7 +3,6 @@ package unlucky.utility.client.util;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -73,7 +72,7 @@ public final class ProjectileAimSolver {
 		}
 
 		Vec3 centre = request.target().getCenter();
-		double firstGuess = Mth.clamp(request.start().distanceTo(centre) / speed, 1.0,
+		double firstGuess = MathUtil.clamp(request.start().distanceTo(centre) / speed, 1.0,
 				request.maxTicks());
 		Vec3 predicted = centre.add(request.targetVelocity().scale(firstGuess));
 		seedPitches(request.start(), predicted, speed,
@@ -83,7 +82,7 @@ public final class ProjectileAimSolver {
 		for (double seed : work.seeds) {
 			for (double pitch = seed - COARSE_SPAN; pitch <= seed + COARSE_SPAN;
 					pitch += COARSE_STEP) {
-				best = better(best, evaluatePitch(request, (float) Mth.clamp(pitch, -89.0, 89.0),
+				best = better(best, evaluatePitch(request, (float) MathUtil.clamp(pitch, -89.0, 89.0),
 						work.path));
 			}
 		}
@@ -94,7 +93,7 @@ public final class ProjectileAimSolver {
 		float coarsePitch = best.pitch();
 		for (double pitch = coarsePitch - FINE_SPAN; pitch <= coarsePitch + FINE_SPAN;
 				pitch += FINE_STEP) {
-			best = better(best, evaluatePitch(request, (float) Mth.clamp(pitch, -89.0, 89.0),
+			best = better(best, evaluatePitch(request, (float) MathUtil.clamp(pitch, -89.0, 89.0),
 					work.path));
 		}
 
@@ -111,7 +110,7 @@ public final class ProjectileAimSolver {
 	private static Candidate evaluatePitch(Request request, float pitch,
 			ProjectilePathUtil.ResultBuffer buffer) {
 		double speed = request.projectile().initialSpeed(request.useTicks());
-		double guess = Mth.clamp(request.start().distanceTo(request.target().getCenter()) / speed,
+		double guess = MathUtil.clamp(request.start().distanceTo(request.target().getCenter()) / speed,
 				1.0, request.maxTicks());
 		Candidate best = null;
 		for (int iteration = 0; iteration < 2; iteration++) {

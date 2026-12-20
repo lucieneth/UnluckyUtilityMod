@@ -8,7 +8,7 @@ Two ClickGUI styles, a HUD you can drag anywhere, a full ESP suite, and 208 modu
 built for singleplayer and anarchy servers.
 
 [![Release](https://img.shields.io/github/v/release/lucieneth/UnluckyUtilityMod?style=for-the-badge&color=8b5cf6&label=download)](https://github.com/lucieneth/UnluckyUtilityMod/releases/latest)
-[![Minecraft](https://img.shields.io/badge/minecraft-26.3-62b47a?style=for-the-badge)](https://www.minecraft.net/)
+[![Minecraft](https://img.shields.io/badge/minecraft-26.4.1-62b47a?style=for-the-badge)](https://www.minecraft.net/)
 [![Fabric](https://img.shields.io/badge/fabric-0.19.5%2B-dbd0b4?style=for-the-badge)](https://fabricmc.net/use/)
 [![License](https://img.shields.io/badge/license-CC0--1.0-3b82f6?style=for-the-badge)](LICENSE)
 
@@ -22,7 +22,7 @@ built for singleplayer and anarchy servers.
 
 ## What is this?
 
-Unlucky Client is a utility mod for Minecraft 26.3 on Fabric. Its rule is simple: if something
+Unlucky Client is a utility mod for Minecraft 26.4.1 on Fabric. Its rule is simple: if something
 is on your screen, it should look good. So every widget can be styled, every module has its own
 live preview, and the menus are as nice to use as they are to look at.
 
@@ -198,6 +198,7 @@ Click a category to see everything in it. Every module is listed.
 | InventoryMove | Move and look around with a screen open |
 | Jesus | Walk on water |
 | Jetpack | Rocket upward on the jump key |
+| Line | Finds the key presses for a jump you point at, draws the path, and makes it while you hold a key |
 | LongJump | A boosted jump through normal movement |
 | NoFall | Removes fall damage |
 | NoJumpDelay | Removes the delay between jumps |
@@ -266,6 +267,7 @@ Click a category to see everything in it. Every module is listed.
 | PopChams | Flashes a fading ghost over players who pop a totem |
 | RainbowEnchant | Recolours the enchantment glint |
 | Shader | Silhouette highlighting through the ESP mask |
+| Slice | Cuts the terrain away along a plane, like a section view, so you can see inside it |
 | TimeChanger | Changes the rendered time of day |
 | TNTTimer | Shows primed TNT fuse time and who lit it |
 | Tracers | Draws lines to selected entities |
@@ -340,7 +342,7 @@ Click a category to see everything in it. Every module is listed.
 | GamemodeNotifier | Tells you when players switch gamemode |
 | Greentext | Prefixes your chat with `>` so the server shows it green |
 | InventoryInfo | Richer tooltips: shulker, ender chest, map, banner and book previews |
-| Notifier | Alerts for visual range, totem pops and low armor |
+| Notifier | Alerts for visual range, totem pops and low durability |
 | Panic | One key that turns off everything the server can see |
 | SoundLocator | Logs nearby sounds with coordinates |
 | Spam | Sends a chat message on a timer |
@@ -426,7 +428,7 @@ There's also a CS:GO-style console on `;`.
 
 ## Install
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **26.3**.
+1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft **26.4.1**.
 2. Download the latest jar from [Releases](https://github.com/lucieneth/UnluckyUtilityMod/releases/latest).
 3. Put it in your `mods` folder along with [Fabric API](https://modrinth.com/mod/fabric-api).
 4. Launch the game. The window title says `Unlucky Client` once it has loaded.

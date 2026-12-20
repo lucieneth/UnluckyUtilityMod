@@ -47,6 +47,8 @@ public final class ProjectilePathUtil {
 		TRIDENT(new Profile(2.50, 0.05, 0.99, 0.99, 0, 0.35, StepOrder.AFTER_MOVE), false),
 		SNOWBALL(new Profile(1.50, 0.03, 0.99, 0.80, 0, 0.25, StepOrder.BEFORE_MOVE), false),
 		EGG(new Profile(1.50, 0.03, 0.99, 0.80, 0, 0.25, StepOrder.BEFORE_MOVE), false),
+		/** 26.4: same throw (1.5) and ThrowableBallProjectile body as a snowball. */
+		ICE_BALL(new Profile(1.50, 0.03, 0.99, 0.80, 0, 0.25, StepOrder.BEFORE_MOVE), false),
 		ENDER_PEARL(new Profile(1.50, 0.03, 0.99, 0.80, 0, 0.25, StepOrder.BEFORE_MOVE), false),
 		EXPERIENCE_BOTTLE(new Profile(0.70, 0.07, 0.99, 0.80, -20, 0.25, StepOrder.BEFORE_MOVE), false),
 		POTION(new Profile(0.50, 0.05, 0.99, 0.80, -20, 0.25, StepOrder.BEFORE_MOVE), false),

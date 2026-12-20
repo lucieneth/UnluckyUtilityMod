@@ -1,15 +1,15 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -168,7 +168,7 @@ public class NameTags extends Module {
 			}
 		}
 		if (health.is("Number")) {
-			float frac = Mth.clamp(player.getHealth() / player.getMaxHealth(), 0.0f, 1.0f);
+			float frac = MathUtil.clamp(player.getHealth() / player.getMaxHealth(), 0.0f, 1.0f);
 			addSeg(tag, " " + (int) Math.ceil(player.getHealth()), ColorUtil.lerp(0xFFFF5555, 0xFF55FF55, frac));
 		}
 		if (ping.get()) {
@@ -234,7 +234,7 @@ public class NameTags extends Module {
 				continue;
 			}
 			float dist = player.distanceTo(mc().player);
-			float distScale = constantSize.get() ? 1.0f : Mth.clamp(12.0f / Math.max(dist, 1.0f), 0.35f, 1.5f);
+			float distScale = constantSize.get() ? 1.0f : MathUtil.clamp(12.0f / Math.max(dist, 1.0f), 0.35f, 1.5f);
 			float s = scale.getFloat() * distScale;
 
 			Matrix3x2fStack pose = g.pose();
@@ -333,19 +333,19 @@ public class NameTags extends Module {
 			return 0;
 		}
 		float natural = (containers - 1) * 8.0f + 9.0f;
-		float s = targetWidth > 0 ? Mth.clamp(targetWidth / natural, 0.6f, 1.4f) : 1.0f;
+		float s = targetWidth > 0 ? MathUtil.clamp(targetWidth / natural, 0.6f, 1.4f) : 1.0f;
 		int size = Math.round(9.0f * s);
 		float step = 8.0f * s;
 		float x0 = -((containers - 1) * step + size) / 2.0f;
 		int top = bottom - size;
 		for (int i = 0; i < containers; i++) {
 			int x = Math.round(x0 + i * step);
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_CONTAINER, x, top, size, size);
+			g.blitSprite(GuiPipeline.TEXTURED, HEART_CONTAINER, x, top, size, size);
 			float h = hp - i * 2.0f;
 			if (h >= 2.0f) {
-				g.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_FULL, x, top, size, size);
+				g.blitSprite(GuiPipeline.TEXTURED, HEART_FULL, x, top, size, size);
 			} else if (h >= 1.0f) {
-				g.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_HALF, x, top, size, size);
+				g.blitSprite(GuiPipeline.TEXTURED, HEART_HALF, x, top, size, size);
 			}
 		}
 		return size;

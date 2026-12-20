@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.util.Mth;
@@ -165,9 +166,9 @@ public class LegitAimbot extends Module {
 		}
 
 		float factor = strength.getFloat() / 100.0f;
-		float wantedYawVelocity = Mth.clamp(yawError * factor,
+		float wantedYawVelocity = MathUtil.clamp(yawError * factor,
 				-maxYawSpeed.getFloat(), maxYawSpeed.getFloat());
-		float wantedPitchVelocity = Mth.clamp(pitchError * factor,
+		float wantedPitchVelocity = MathUtil.clamp(pitchError * factor,
 				-maxPitchSpeed.getFloat(), maxPitchSpeed.getFloat());
 		if (respectOppositeInput.get()) {
 			if (opposes(mouse.yawDegrees(), yawError)) wantedYawVelocity = 0;

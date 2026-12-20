@@ -6,7 +6,8 @@ import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.util.MoveUtil;
-import unlucky.utility.client.util.MovementActionCoordinator;
+import unlucky.utility.client.util.MovementActionCoordinator;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** Faster vanilla climbable movement; timer mode is omitted because no shared timer owner exists. */
 public class FastClimb extends Module {
@@ -24,7 +25,7 @@ public class FastClimb extends Module {
 		if (mc().player == null || !mc().player.onClimbable()
 				|| pauseSneaking.get() && mc().player.isShiftKeyDown()
 				|| requireCollision.get() && !mc().player.horizontalCollision
-				|| requireInput.get() && !MoveUtil.hasInput(mc().player) && !mc().options.keyJump.isDown()) return;
+				|| requireInput.get() && !MoveUtil.hasInput(mc().player) && !InputActionCoordinator.bodyDown(mc().options.keyJump)) return;
 		double vertical = !pauseSneaking.get() && mc().player.isShiftKeyDown() ? -descendSpeed.get() : speed.get();
 		MovementActionCoordinator.request(this, MovementActionCoordinator.PRIORITY_TRAVEL,
 				v -> new net.minecraft.world.phys.Vec3(v.x, vertical < 0 ? Math.min(v.y, vertical) : Math.max(v.y, vertical), v.z));

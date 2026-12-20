@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -15,8 +16,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.SkinTextureDownloader;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -171,10 +170,13 @@ public class SkinsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		applyButton.active = isDirty() && !busy;
 		revertButton.active = isDirty();
-		super.extractRenderState(g, mouseX, mouseY, a);
+		super.extractRenderState(g);
 
 		// centered title + status, classic options-screen style
 		Render2D.text(g, title.getString(), (width - Render2D.width(title.getString())) / 2, 15, WHITE);
@@ -238,7 +240,7 @@ public class SkinsScreen extends Screen {
 		Identifier texture = capeTexture(cape);
 		if (texture != null) {
 			// cape front face: (1,1)..(11,17) of the 64x32 layout, drawn 2x
-			g.blit(RenderPipelines.GUI_TEXTURED, texture, cx + (CELL_W - 20) / 2, cy + 3,
+			g.blit(GuiPipeline.TEXTURED, texture, cx + (CELL_W - 20) / 2, cy + 3,
 					1.0f, 1.0f, 20, 32, 10, 16, 64, 32, -1);
 		} else {
 			Render2D.textNoShadow(g, "...", cx + CELL_W / 2 - 4, cy + 16, GRAY);
@@ -329,10 +331,9 @@ public class SkinsScreen extends Screen {
 	}
 
 	private void stageFile(Path file) {
-		try (var in = Files.newInputStream(file)) {
-			NativeImage image = NativeImage.read(in);
+		try (var in = Files.newInputStream(file); NativeImage image = NativeImage.read(in)) {
 			Identifier id = Identifier.fromNamespaceAndPath("unlucky", "skins/staged" + ++previewVersion);
-			Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
+			unlucky.utility.client.util.ClientTextures.register(id, image);
 			previewTexture = id;
 		} catch (Exception e) {
 			setStatus("Not a readable PNG: " + file.getFileName(), RED);

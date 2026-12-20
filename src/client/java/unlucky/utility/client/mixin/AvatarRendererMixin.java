@@ -120,8 +120,8 @@ public class AvatarRendererMixin {
 	/**
 	 * Chams on the first-person hand.
 	 *
-	 * <p>{@code renderHand} is the private funnel both {@code renderRightHand} and
-	 * {@code renderLeftHand} pass through, which is why the injection is here and not on the two
+	 * <p>{@code submitHand} (26.4's name for the old {@code renderHand}) is the private funnel
+	 * both {@code submitRightHand} and {@code submitLeftHand} pass through, which is why the injection is here and not on the two
 	 * public methods — one hook rather than two that could drift.
 	 *
 	 * <p>TAIL, so this is an overlay over the arm vanilla just drew rather than a replacement
@@ -129,7 +129,7 @@ public class AvatarRendererMixin {
 	 * it is the right one: the hand is never behind terrain, so there is no through-wall pass to
 	 * express and nothing to be gained by hiding the real texture underneath.
 	 */
-	@Inject(method = "renderHand", at = @At("TAIL"))
+	@Inject(method = "submitHand", at = @At("TAIL"))
 	private void unlucky$chamsHand(PoseStack poseStack, SubmitNodeCollector collector, int light,
 			Identifier texture, ModelPart part, boolean sleeve, CallbackInfo ci) {
 		Chams chams = UnluckyClient.INSTANCE.modules.get(Chams.class);
@@ -153,7 +153,7 @@ public class AvatarRendererMixin {
 	 * same reason {@code Chams.inPlaceMode()} exists for the entity path, and reusing the flag
 	 * here is what keeps the hand looking like the players do.
 	 */
-	@Redirect(method = "renderHand", at = @At(value = "INVOKE", target =
+	@Redirect(method = "submitHand", at = @At(value = "INVOKE", target =
 			"Lnet/minecraft/client/renderer/rendertype/RenderTypes;entityTranslucent(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
 	private RenderType unlucky$chamsHandType(Identifier texture) {
 		Chams chams = UnluckyClient.INSTANCE.modules.get(Chams.class);

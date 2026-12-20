@@ -1,6 +1,6 @@
 package unlucky.utility.client.module.modules.movement;
 
-import net.minecraft.util.Mth;
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.world.item.Items;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
@@ -34,7 +34,7 @@ public class AFKVanillaFly extends Module {
 
 		// steer pitch toward level flight, nudged by altitude error
 		double error = targetY.get() - mc().player.getY();
-		float desiredPitch = (float) Mth.clamp(-error * 2.0, -35.0, 35.0);
+		float desiredPitch = (float) MathUtil.clamp(-error * 2.0, -35.0, 35.0);
 		float pitch = mc().player.getXRot();
 		mc().player.setXRot(pitch + (desiredPitch - pitch) * pitchResponse.getFloat());
 

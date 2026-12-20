@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.scene;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -8,17 +9,16 @@ import java.util.function.Predicate;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
@@ -381,7 +381,7 @@ public final class SceneCanvas {
 			if (i == list.size() || list.get(i).textured() != list.get(start).textured()) {
 				boolean textured = list.get(start).textured();
 				g.guiRenderState.addGuiElement(new Batch(
-						textured ? RenderPipelines.GUI_TEXTURED : RenderPipelines.GUI,
+						textured ? GuiPipeline.TEXTURED : GuiPipeline.DEFAULT,
 						textured ? atlas() : TextureSetup.noTexture(),
 						pose, List.copyOf(list.subList(start, i)), scissor, bounds));
 				start = i;
@@ -391,13 +391,13 @@ public final class SceneCanvas {
 
 	private TextureSetup atlas() {
 		if (atlas == null) {
-			AbstractTexture loaded = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-			atlas = TextureSetup.singleTexture(loaded.getTextureView(), loaded.getSampler());
+			TextureHandle loaded = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+			atlas = TextureSetup.singleTexture(loaded.textureView(), loaded.sampler());
 		}
 		return atlas;
 	}
 
-	private record Batch(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, List<Prim> quads,
+	private record Batch(GuiPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, List<Prim> quads,
 			ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
 		@Override
 		public void buildVertices(VertexConsumer consumer) {
@@ -463,7 +463,7 @@ public final class SceneCanvas {
 		}
 		if (dragButton == InputConstants.MOUSE_BUTTON_LEFT) {
 			yaw = Mth.wrapDegrees(yaw + (float) (mouseX - lastX) * 1.2f);
-			pitch = Mth.clamp(pitch + (float) (mouseY - lastY) * 0.6f, -60.0f, 89.0f);
+			pitch = MathUtil.clamp(pitch + (float) (mouseY - lastY) * 0.6f, -60.0f, 89.0f);
 		} else if (dragButton == InputConstants.MOUSE_BUTTON_RIGHT && scale > 0) {
 			double dx = (mouseX - lastX) / scale, dy = (mouseY - lastY) / scale;
 			focusX -= dx * rx - dy * ux;
@@ -482,6 +482,6 @@ public final class SceneCanvas {
 	}
 
 	public void mouseScrolled(double amount) {
-		zoom = Mth.clamp(zoom * (float) Math.pow(1.15, amount), minZoom, maxZoom);
+		zoom = MathUtil.clamp(zoom * (float) Math.pow(1.15, amount), minZoom, maxZoom);
 	}
 }

@@ -14,9 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.combat.LegitAimbot;
 import unlucky.utility.client.module.modules.misc.Friends;
+import unlucky.utility.client.module.modules.movement.Line;
 import unlucky.utility.client.module.modules.render.CameraTweaks;
 import unlucky.utility.client.module.modules.render.Freecam;
 import unlucky.utility.client.module.modules.render.Freelook;
+import unlucky.utility.client.module.modules.render.Slice;
 import unlucky.utility.client.module.modules.visuals.Zoom;
 
 @Mixin(MouseHandler.class)
@@ -26,6 +28,14 @@ public class MouseHandlerMixin {
 	 * Runs in-game only (no screen, no overlay); vanilla's own middle-click
 	 * (pick block) still proceeds — on a player it does nothing in survival.
 	 */
+	/** Feeds MouseButtons, before anything below can return early. */
+	@Inject(method = "onButton", at = @At("HEAD"))
+	private void unlucky$trackButton(long handle, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+		if (handle == Minecraft.getInstance().getWindow().handle()) {
+			unlucky.utility.client.util.MouseButtons.onButton(buttonInfo.button(), action);
+		}
+	}
+
 	@Inject(method = "onButton", at = @At("HEAD"))
 	private void unlucky$friendToggle(long handle, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
 		Minecraft mc = Minecraft.getInstance();
@@ -52,6 +62,9 @@ public class MouseHandlerMixin {
 		} else if (freelook.isActive()) {
 			// the body stays put — the deltas steer the camera instead
 			freelook.turn(yRot, xRot);
+		} else if (UnluckyClient.INSTANCE.modules.get(Line.class).steersBody()) {
+			// Line is walking a planned heading: a sideways mouse move would bend the jump.
+			player.turn(0.0, xRot);
 		} else {
 			player.turn(yRot, xRot);
 		}
@@ -69,8 +82,10 @@ public class MouseHandlerMixin {
 		}
 		unlucky.utility.client.gui.hud.widgets.KeystrokesWidget.recordScroll(yOffset);
 		// Zoom first: it is held-key gated and momentary, so it has the stronger claim
-		// on the wheel than a camera distance you can also set from the ClickGUI.
+		// on the wheel than a camera distance you can also set from the ClickGUI. Slice is
+		// held-key gated the same way, so it sits between the two.
 		if (UnluckyClient.INSTANCE.modules.get(Zoom.class).onScroll(yOffset)
+				|| UnluckyClient.INSTANCE.modules.get(Slice.class).onScroll(yOffset)
 				|| UnluckyClient.INSTANCE.modules.get(CameraTweaks.class).onScroll(yOffset)) {
 			ci.cancel();
 		}

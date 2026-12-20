@@ -52,12 +52,18 @@ public class HotbarPreviewScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x50 << 24);
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		int height = HEADER + HotbarVault.GROUPS * ROW_HEIGHT + PAD;
 		int x = (this.width - WIDTH) / 2;
 		int y = (this.height - height) / 2;

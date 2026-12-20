@@ -5,7 +5,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import unlucky.utility.client.mixin.MultiPlayerGameModeAccessor;
@@ -340,6 +339,6 @@ public final class MiningTracker {
 	}
 
 	private static float clamp01(float value) {
-		return Mth.clamp(value, 0.0f, 1.0f);
+		return MathUtil.clamp(value, 0.0f, 1.0f);
 	}
 }

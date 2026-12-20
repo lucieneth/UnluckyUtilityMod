@@ -6,7 +6,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.mixin.KeyMappingAccessor;
+import unlucky.utility.client.module.modules.render.Freecam;
 
 /**
  * One owner at a time for each synthetic key hold — movement, jump, sneak, sprint, use, attack.
@@ -227,6 +229,63 @@ public final class InputActionCoordinator {
 		return false;
 	}
 
+	// ---- body and camera ---------------------------------------------------
+
+	/*
+	 * Freecam shares the movement keys with the body, so the two need separate views of them.
+	 * The camera follows the hand on the keyboard and never an automation hold. The body follows
+	 * automation holds only, so a module can still walk the player while the keys fly the camera.
+	 * Outside Freecam both views are just the key mapping.
+	 */
+
+	/** Whether the body should act on {@code mapping}: in Freecam only an automation hold counts. */
+	public static boolean bodyDown(KeyMapping mapping) {
+		if (mapping == null) {
+			return false;
+		}
+		if (!freecam()) {
+			return mapping.isDown();
+		}
+		Key key = keyFor(mapping);
+		return key != null && HELD[key.ordinal()];
+	}
+
+	/** {@link #bodyDown(KeyMapping)} by key. */
+	public static boolean bodyDown(Key key) {
+		return key != null && bodyDown(mapping(key));
+	}
+
+	/**
+	 * Whether the human is pressing {@code key} to move their body. Always false in Freecam, where
+	 * the same keys fly the camera, so steering the camera never counts as taking over the body.
+	 */
+	public static boolean bodyPhysicallyDown(Key key) {
+		return !freecam() && physicallyDown(key);
+	}
+
+	/** Whether Freecam should act on {@code key}: the hand on the keyboard, never a hold. */
+	public static boolean cameraDown(Key key) {
+		KeyMapping mapping = key == null ? null : mapping(key);
+		if (mapping == null) {
+			return false;
+		}
+		return HELD[key.ordinal()] ? physicallyDown(mapping) : mapping.isDown();
+	}
+
+	private static boolean freecam() {
+		UnluckyClient client = UnluckyClient.INSTANCE;
+		return client != null && client.modules != null && client.modules.get(Freecam.class).isEnabled();
+	}
+
+	private static Key keyFor(KeyMapping mapping) {
+		for (Key key : KEYS) {
+			if (mapping(key) == mapping) {
+				return key;
+			}
+		}
+		return null;
+	}
+
 	private static boolean physicallyDown(KeyMapping mapping) {
 		Minecraft mc = mc();
 		// A screen has already taken the keyboard — vanilla released every mapping when it
@@ -239,18 +298,12 @@ public final class InputActionCoordinator {
 		if (value == Keys.NONE) {
 			return false;
 		}
-		// 26.3 collapsed InputConstants.Type to KEYBOARD/MOUSE — the old KEYSYM and
-		// SCANCODE split went away with GLFW — and dropped the raw button query, so the
-		// mouse side reads MouseHandler instead. That leaves buttons 4-8 unanswerable:
-		// vanilla only tracks the three it draws, and a held side button now reads as up.
+		// 26.3 collapsed InputConstants.Type to KEYBOARD/MOUSE and dropped the raw button
+		// query; 26.4 then dropped MouseHandler's three pressed flags too. MouseButtons keeps
+		// its own held set from MouseHandler#onButton, which also answers buttons 4-8.
 		return switch (bound.getType()) {
 			case KEYBOARD -> InputConstants.isKeyDown(value);
-			case MOUSE -> switch (value) {
-				case InputConstants.MOUSE_BUTTON_LEFT -> mc.mouseHandler.isLeftPressed();
-				case InputConstants.MOUSE_BUTTON_MIDDLE -> mc.mouseHandler.isMiddlePressed();
-				case InputConstants.MOUSE_BUTTON_RIGHT -> mc.mouseHandler.isRightPressed();
-				default -> false;
-			};
+			case MOUSE -> MouseButtons.isDown(value);
 		};
 	}
 

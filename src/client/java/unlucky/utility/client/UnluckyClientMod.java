@@ -19,14 +19,16 @@ public class UnluckyClientMod implements ClientModInitializer {
 		unlucky.utility.client.util.LogSpam.muteLitematicaRenderSpam();
 		unlucky.utility.client.network.CarpetBridge.register();
 		UnluckyClient.INSTANCE.init();
+		unlucky.utility.client.debug.UnluckyDebugEntries.register();
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> UnluckyClient.INSTANCE.tick());
 		// A new server-side listener starts with its per-tick position flag clear; a slot left
 		// claimed by the last connection would cost the first position on this one.
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				unlucky.utility.client.util.MovePacketLimiter.reset());
-		HudElementRegistry.addLast(id("hud"), (graphics, deltaTracker) ->
-				UnluckyClient.INSTANCE.renderHud(graphics, deltaTracker.getGameTimeDeltaPartialTick(true)));
+		// 26.4's HudElement takes only the extractor; the frame's DeltaTracker rides on it.
+		HudElementRegistry.addLast(id("hud"), graphics ->
+				UnluckyClient.INSTANCE.renderHud(graphics, graphics.deltaTracker().getGameTimeDeltaPartialTick(true)));
 
 		// Last, and only when asked for: the audit force-loads every mixin target, so it must
 		// not front-run anything that cares about class-load order.

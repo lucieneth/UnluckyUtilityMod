@@ -75,7 +75,10 @@ public class FriendsScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
 			FrameBlur.claim(g);
 		}
@@ -83,7 +86,10 @@ public class FriendsScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		// skeet frame matching the ClickGUI window
 		Render2D.rect(g, windowX - 2, windowY - 2, W + 4, windowH + 4, Theme.frame);
 		Render2D.rect(g, windowX, windowY, W, windowH, Theme.window);

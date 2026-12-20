@@ -15,7 +15,8 @@ import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.util.ChatUtil;
-import unlucky.utility.client.util.SwingUtil;
+import unlucky.utility.client.util.SwingUtil;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /**
  * Two ways to fly an elytra.
@@ -137,7 +138,7 @@ public class ElytraFly extends Module {
 		if (!mode.is("Boost")) return;
 		if (autoBoost.get()) autoBoost(player);
 		Vec3 before = player.getDeltaMovement();
-		if (!mc().options.keyJump.isDown()) {
+		if (!InputActionCoordinator.bodyDown(mc().options.keyJump)) {
 			if (brake.get()) player.setDeltaMovement(before.x * brakeFactor.get(), before.y, before.z * brakeFactor.get());
 			return;
 		}
@@ -176,8 +177,8 @@ public class ElytraFly extends Module {
 		// a screen eats the keys anyway; the hover still applies, so opening your
 		// inventory mid-flight parks you in the air instead of dropping you
 		if (mc().gui.screen() == null) {
-			double forwardInput = axis(mc().options.keyUp.isDown(), mc().options.keyDown.isDown());
-			double strafeInput = axis(mc().options.keyRight.isDown(), mc().options.keyLeft.isDown());
+			double forwardInput = axis(InputActionCoordinator.bodyDown(mc().options.keyUp), InputActionCoordinator.bodyDown(mc().options.keyDown));
+			double strafeInput = axis(InputActionCoordinator.bodyDown(mc().options.keyRight), InputActionCoordinator.bodyDown(mc().options.keyLeft));
 			if (forwardInput != 0.0 || strafeInput != 0.0) {
 				// yaw only — pitch deliberately does nothing, that's what makes it precise.
 				// Normalising the sum keeps diagonals the same speed as the cardinals.
@@ -187,10 +188,10 @@ public class ElytraFly extends Module {
 				x = heading.x * horizontalSpeed.get();
 				z = heading.z * horizontalSpeed.get();
 			}
-			if (mc().options.keyJump.isDown()) {
+			if (InputActionCoordinator.bodyDown(mc().options.keyJump)) {
 				y += verticalSpeed.get();
 			}
-			if (mc().options.keyShift.isDown()) {
+			if (InputActionCoordinator.bodyDown(mc().options.keyShift)) {
 				y -= verticalSpeed.get();
 			}
 		}

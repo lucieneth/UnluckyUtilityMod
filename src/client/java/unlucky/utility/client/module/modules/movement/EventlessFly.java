@@ -8,7 +8,8 @@ import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.NumberSetting;
-import unlucky.utility.client.util.RotationManager;
+import unlucky.utility.client.util.RotationManager;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** Packet flight that sends its movement directly instead of modifying a move event. */
 public class EventlessFly extends Module {
@@ -104,12 +105,12 @@ public class EventlessFly extends Module {
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(forward.z, 0, -forward.x);
 		Vec3 result = Vec3.ZERO;
-		if (mc().options.keyUp.isDown()) result = result.add(forward);
-		if (mc().options.keyDown.isDown()) result = result.subtract(forward);
-		if (mc().options.keyRight.isDown()) result = result.add(right);
-		if (mc().options.keyLeft.isDown()) result = result.subtract(right);
-		if (mc().options.keyJump.isDown()) result = result.add(0, 1, 0);
-		if (mc().options.keyShift.isDown()) result = result.add(0, -1, 0);
+		if (InputActionCoordinator.bodyDown(mc().options.keyUp)) result = result.add(forward);
+		if (InputActionCoordinator.bodyDown(mc().options.keyDown)) result = result.subtract(forward);
+		if (InputActionCoordinator.bodyDown(mc().options.keyRight)) result = result.add(right);
+		if (InputActionCoordinator.bodyDown(mc().options.keyLeft)) result = result.subtract(right);
+		if (InputActionCoordinator.bodyDown(mc().options.keyJump)) result = result.add(0, 1, 0);
+		if (InputActionCoordinator.bodyDown(mc().options.keyShift)) result = result.add(0, -1, 0);
 		return result;
 	}
 

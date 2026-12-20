@@ -1,10 +1,10 @@
 package unlucky.utility.client.gui.notifications;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
@@ -43,7 +43,7 @@ public class UnluckyToast implements Toast {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, Font font, long fullyVisibleForMs) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, 0, 0, width(), height());
+		graphics.blitSprite(GuiPipeline.TEXTURED, BACKGROUND, 0, 0, width(), height());
 		graphics.text(font, header, 30, 7, nameColor, false);
 		graphics.text(font, title, 30, 18, 0xFFFFFFFF, false);
 		if (!icon.isEmpty()) {

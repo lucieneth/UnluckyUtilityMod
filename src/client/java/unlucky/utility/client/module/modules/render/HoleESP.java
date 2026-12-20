@@ -1,10 +1,10 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import unlucky.utility.client.gui.clickgui.BlockScene;
 import unlucky.utility.client.module.Category;
@@ -142,7 +142,7 @@ public class HoleESP extends Module {
 	 * runs for the handful of positions that survive it. The scan radii are the budget.
 	 */
 	private void rescan(BlockPos origin) {
-		long start = PerfDebug.begin();
+		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		markers.clear();
 		cacheOrigin = origin;
 		sinceRefresh = 0;
@@ -161,7 +161,9 @@ public class HoleESP extends Module {
 			}
 			markers.add(new Marker(boxFor(hole), hole.material()));
 		}
-		PerfDebug.end("tick.HoleESP.scan", start);
+		if (PerfDebug.ENABLED) {
+			PerfDebug.end("tick.HoleESP.scan", start);
+		}
 	}
 
 	private boolean wantsShape(HoleUtil.Shape shape) {
@@ -248,7 +250,7 @@ public class HoleESP extends Module {
 		double dx = box.getCenter().x - mc().player.getX();
 		double dz = box.getCenter().z - mc().player.getZ();
 		double distance = Math.sqrt(dx * dx + dz * dz);
-		return (float) Mth.clamp(1.0 - (distance / maxDistance - 0.7) / 0.3, 0.0, 1.0);
+		return (float) MathUtil.clamp(1.0 - (distance / maxDistance - 0.7) / 0.3, 0.0, 1.0);
 	}
 
 	private int colorFor(HoleUtil.Material material) {

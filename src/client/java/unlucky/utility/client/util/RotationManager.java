@@ -129,7 +129,7 @@ public final class RotationManager {
 	/** Steps {@code from} toward {@code to} by at most {@code max}, the short way round. */
 	private static float approach(float from, float to, float max) {
 		float delta = Mth.wrapDegrees(to - from);
-		return from + Mth.clamp(delta, -max, max);
+		return from + MathUtil.clamp(delta, -max, max);
 	}
 
 	/**
@@ -241,7 +241,7 @@ public final class RotationManager {
 	}
 
 	public static float getPitch() {
-		return Mth.clamp(pitch, -90.0f, 90.0f);
+		return MathUtil.clamp(pitch, -90.0f, 90.0f);
 	}
 
 	/**
@@ -259,7 +259,7 @@ public final class RotationManager {
 			return;
 		}
 		mc.player.setYRot(mc.player.getYRot() + yawDelta);
-		mc.player.setXRot(Mth.clamp(mc.player.getXRot() + pitchDelta, -90.0f, 90.0f));
+		mc.player.setXRot(MathUtil.clamp(mc.player.getXRot() + pitchDelta, -90.0f, 90.0f));
 	}
 
 	/** End of client tick: push the spoofed rotation and sync the visible body. */

@@ -6,8 +6,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import unlucky.utility.client.UnluckyClientMod;
@@ -22,9 +20,8 @@ import unlucky.utility.client.UnluckyClientMod;
  * skin texture change means a new Identifier, which re-keys naturally.
  *
  * <p>Pixel access: bundled default skins read via the resource manager;
- * downloaded skins pull {@code DynamicTexture#getPixels} from the texture
- * manager (26.2's SkinTextureDownloader registers them main-thread, so by the
- * time a player renders, the texture object exists). Meshes build
+ * downloaded skins come from {@link SkinPixels}, which copies each one as
+ * SkinTextureDownloader uploads it (26.4 textures keep no CPU pixels). Meshes build
  * synchronously — one 64x64 scan, same as the original mod.
  */
 public final class SkinLayerMeshes {
@@ -83,10 +80,7 @@ public final class SkinLayerMeshes {
 					ownedImage = true; // we decoded it, we close it
 				}
 			} else {
-				AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(key.skin());
-				if (texture instanceof DynamicTexture dynamic) {
-					skin = dynamic.getPixels(); // owned by the texture — never close
-				}
+				skin = SkinPixels.get(key.skin()); // owned by SkinPixels — never close
 			}
 			if (skin == null) {
 				return null; // not downloaded yet — try again next frame

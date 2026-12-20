@@ -41,7 +41,8 @@ import unlucky.utility.client.util.HeadRenderer;
  */
 @Mixin(PlayerTabOverlay.class)
 public class PlayerTabOverlayMixin {
-	private static final String EXTRACT = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;"
+	// 26.4.1 split the body out: extractRenderState(G) only checks visibility, then calls this
+	private static final String EXTRACT = "extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;"
 			+ "ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V";
 	/** Pixels added between the face and the name — vanilla leaves 1, half a space is 2. */
 	private static final int NAME_GAP = 2;
@@ -192,7 +193,13 @@ public class PlayerTabOverlayMixin {
 		if (username == null || username.isEmpty()) {
 			return displayName;
 		}
-		var parts = displayName.toFlatList();
+		// Component#toFlatList is gone in 26.4; this is what it did: one literal per
+		// styled run, with the inherited style already resolved onto it.
+		List<Component> parts = new java.util.ArrayList<>();
+		displayName.visitUnbounded((style, text) -> {
+			if (!text.isEmpty()) parts.add(Component.literal(text).setStyle(style));
+			return java.util.Optional.empty();
+		}, net.minecraft.network.chat.Style.EMPTY);
 		int cursor = 0;
 		int exactPart = -1;
 		for (Component part : parts) {

@@ -2,7 +2,6 @@ package unlucky.utility.client.util;
 
 import java.util.function.Predicate;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.Mannequin;
@@ -96,7 +95,7 @@ public final class TargetingUtil {
 
 		/** Full cone width in degrees; 360 disables the FOV gate. */
 		public Filter fov(double fov) {
-			this.fov = Mth.clamp(fov, 0.0, 360.0);
+			this.fov = MathUtil.clamp(fov, 0.0, 360.0);
 			return this;
 		}
 
@@ -208,7 +207,7 @@ public final class TargetingUtil {
 		if (toward.lengthSqr() < 1.0e-12) {
 			return 0.0;
 		}
-		double dot = Mth.clamp(source.getLookAngle().dot(toward.normalize()), -1.0, 1.0);
+		double dot = MathUtil.clamp(source.getLookAngle().dot(toward.normalize()), -1.0, 1.0);
 		return Math.toDegrees(Math.acos(dot));
 	}
 

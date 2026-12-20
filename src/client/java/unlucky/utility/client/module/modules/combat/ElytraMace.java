@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.function.Predicate;
 
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -719,7 +720,7 @@ public class ElytraMace extends Module {
 
 	/** {@code LivingEntity.computeModifiedFriction}, which is private. */
 	private static double modifiedFriction(float friction, float modifier) {
-		return Mth.clamp(1.0f - (1.0f - friction) * modifier, 0.0f, 1.0f);
+		return MathUtil.clamp(1.0f - (1.0f - friction) * modifier, 0.0f, 1.0f);
 	}
 
 	/** {@code LivingEntity.updateFallFlyingMovement}, line for line. */

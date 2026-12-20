@@ -179,7 +179,7 @@ public class AutoWalk extends Module {
 				InputActionCoordinator.Key.FORWARD, InputActionCoordinator.Key.BACK,
 				InputActionCoordinator.Key.LEFT, InputActionCoordinator.Key.RIGHT,
 				InputActionCoordinator.Key.JUMP}) {
-			if (InputActionCoordinator.physicallyDown(key)) {
+			if (InputActionCoordinator.bodyPhysicallyDown(key)) {
 				return true;
 			}
 		}

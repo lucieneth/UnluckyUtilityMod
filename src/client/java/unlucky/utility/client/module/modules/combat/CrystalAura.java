@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -557,10 +558,10 @@ public class CrystalAura extends Module {
 		double horizontal = delta.horizontalDistance();
 		float wantedYaw = (float) (Mth.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90.0f;
 		float wantedPitch = (float) (-(Mth.atan2(delta.y, horizontal) * Mth.RAD_TO_DEG));
-		float yaw = player.getYRot() + Mth.clamp(Mth.wrapDegrees(wantedYaw - player.getYRot()),
+		float yaw = player.getYRot() + MathUtil.clamp(Mth.wrapDegrees(wantedYaw - player.getYRot()),
 				-maxYaw.getFloat(), maxYaw.getFloat());
-		float pitch = Mth.clamp(player.getXRot()
-				+ Mth.clamp(wantedPitch - player.getXRot(), -maxPitch.getFloat(),
+		float pitch = MathUtil.clamp(player.getXRot()
+				+ MathUtil.clamp(wantedPitch - player.getXRot(), -maxPitch.getFloat(),
 						maxPitch.getFloat()), -90.0f, 90.0f);
 		if (!RotationManager.rotateIfAllowed(yaw, pitch, RotationManager.PRIORITY_FUNCTIONAL)) {
 			return false;
@@ -608,7 +609,7 @@ public class CrystalAura extends Module {
 		}
 		for (var entry : placedFade.entrySet()) {
 			double life = 1.0 - (double) (now - entry.getValue()) / FADE_MS;
-			int alpha = (int) (bestColor.alpha() * Mth.clamp(life, 0.0, 1.0));
+			int alpha = (int) (bestColor.alpha() * MathUtil.clamp(life, 0.0, 1.0));
 			Render3D.blockBox(entry.getKey().above(),
 					ColorUtil.withAlpha(bestColor.get(), alpha), 1.5f,
 					ColorUtil.withAlpha(bestColor.get(), Math.max(0, alpha / 4)), true);

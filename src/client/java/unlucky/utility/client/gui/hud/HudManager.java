@@ -34,6 +34,7 @@ public final class HudManager {
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.KeystrokesWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.ArmorHudWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.PotionHudWidget());
+		addPrimary(new unlucky.utility.client.gui.hud.widgets.FreezeWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.BrewingWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.PrinterWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.MaterialsWidget());

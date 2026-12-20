@@ -37,9 +37,10 @@ jobs:
   # cheap: a hook that stops applying is silent until someone toggles the module.
   # Needs a display and a driver. Loom provides the display: whenever CI is set it runs the
   # client under its own xvfb-run. The driver is Vulkan, through mesa's lavapipe — 26.3's
-  # OpenGL backend finds no GLX visual under Xvfb (8- or 24-bit), and without a Vulkan
-  # fallback the game stops on a "no graphics backend" message box that nobody clicks. This
-  # is how Fabric API's own client tests run on 26.3. OpenGL stays covered by local runs.
+  # OpenGL backend found no GLX visual under Xvfb (8- or 24-bit), and without a Vulkan
+  # fallback the game stops on a "no graphics backend" message box that nobody clicks. 26.4
+  # made Vulkan the default backend anyway, and it is how Fabric API's own client tests run.
+  # OpenGL stays covered by local runs.
   #
   # Runs twice. The sodium leg is the only thing that ever checks the three Sodium mixins:
   # they name their targets as *strings*, so nothing in an ordinary build checks them, and on the

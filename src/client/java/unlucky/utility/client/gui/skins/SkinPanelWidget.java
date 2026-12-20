@@ -49,7 +49,10 @@ public abstract class SkinPanelWidget extends AbstractWidget {
 	}
 
 	@Override
-	protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		SkinRender.draw(g, skin(), mirrored(), dragYaw,
 				getX(), getY(), getWidth(), getHeight(), mouseX, mouseY);
 	}

@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.clickgui;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -7,16 +8,15 @@ import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
@@ -456,8 +456,8 @@ public final class BlockScene implements BlockGetter {
 	/** Consecutive primitives with the same texturing go out as one element, in order. */
 	private void submit(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
-		AbstractTexture atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-		TextureSetup textured = TextureSetup.singleTexture(atlas.getTextureView(), atlas.getSampler());
+		TextureHandle atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+		TextureSetup textured = TextureSetup.singleTexture(atlas.textureView(), atlas.sampler());
 		Matrix3x2f pose = new Matrix3x2f(g.pose());
 		ScreenRectangle scissor = g.scissorStack.peek();
 		ScreenRectangle area = new ScreenRectangle(x, y, width, height).transformMaxBounds(pose);
@@ -470,7 +470,7 @@ public final class BlockScene implements BlockGetter {
 			if (i == prims.size() || (prims.get(i).uv() != null) != (prims.get(start).uv() != null)) {
 				boolean isTextured = prims.get(start).uv() != null;
 				g.guiRenderState.addGuiElement(new Batch(
-						isTextured ? RenderPipelines.GUI_TEXTURED : RenderPipelines.GUI,
+						isTextured ? GuiPipeline.TEXTURED : GuiPipeline.DEFAULT,
 						isTextured ? textured : TextureSetup.noTexture(),
 						pose, List.copyOf(prims.subList(start, i)), scissor, bounds));
 				start = i;
@@ -478,7 +478,7 @@ public final class BlockScene implements BlockGetter {
 		}
 	}
 
-	private record Batch(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, List<Prim> quads,
+	private record Batch(GuiPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, List<Prim> quads,
 			ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
 		@Override
 		public void buildVertices(VertexConsumer consumer) {
@@ -544,7 +544,7 @@ public final class BlockScene implements BlockGetter {
 	public void mouseDragged(double mouseX, double mouseY) {
 		if (dragging) {
 			yaw = Mth.wrapDegrees(yaw + (float) (mouseX - lastX) * 1.6f);
-			pitch = Mth.clamp(pitch + (float) (mouseY - lastY) * 0.8f, 12.0f, 75.0f);
+			pitch = MathUtil.clamp(pitch + (float) (mouseY - lastY) * 0.8f, 12.0f, 75.0f);
 			lastX = mouseX;
 			lastY = mouseY;
 		}

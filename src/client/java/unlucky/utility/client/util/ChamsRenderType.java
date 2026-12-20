@@ -3,14 +3,16 @@ package unlucky.utility.client.util;
 import java.util.Optional;
 import java.util.function.Function;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -79,45 +81,66 @@ public final class ChamsRenderType {
 	private ChamsRenderType() {
 	}
 
+	// 26.4 dropped RenderPipelines.register: pipelines compile on first use (PipelineCache), so
+	// these are plain built pipelines now. Only vanilla's own list is precompiled at load.
 	private static RenderPipeline pipeline(String location, Optional<DepthStencilState> depth) {
-		return RenderPipelines.register(baseBuilder(location, depth).build());
+		return baseBuilder(location, depth).build();
 	}
 
 	/** Like {@link #pipeline} but with our screen-space vertex/fragment shader. */
 	private static RenderPipeline screenPipeline(String location, Optional<DepthStencilState> depth) {
-		return RenderPipelines.register(baseBuilder(location, depth)
+		return baseBuilder(location, depth)
 				.withVertexShader(SCREEN_SHADER)
 				.withFragmentShader(SCREEN_SHADER)
-				.build());
+				.build();
 	}
 
 	/**
 	 * Screen vsh + the end-portal layer fsh. PORTAL_LAYERS mirrors vanilla's
 	 * END_PORTAL pipeline (15; the gateway uses 16). GameTime is available because
-	 * ENTITY_SNIPPET already chains the GLOBALS bind group (via MATRICES_FOG_SNIPPET).
+	 * the base builder starts from GLOBALS_SNIPPET.
 	 */
 	private static RenderPipeline portalPipeline(String location, Optional<DepthStencilState> depth) {
-		return RenderPipelines.register(baseBuilder(location, depth)
+		return baseBuilder(location, depth)
 				.withVertexShader(SCREEN_SHADER)
 				.withFragmentShader(PORTAL_SHADER)
 				.withShaderDefine("PORTAL_LAYERS", 15)
-				.build());
+				.build();
 	}
 
+	/**
+	 * Vanilla's non-OIT {@code entity_translucent} pipeline, written out. 26.4 removed
+	 * ENTITY_SNIPPET; vanilla now assembles entity pipelines in
+	 * {@code RenderPipelines.entity(EntityParameters)}, and this mirrors that for the
+	 * TRANSLUCENT variant (per-face lighting, alpha cutout, no culling, overlay and lightmap),
+	 * in the same bind-group order. Chams stay out of OIT on purpose: their render types use
+	 * {@link RenderSetup#nonOitBuilder}, so with OIT on they still draw in the plain
+	 * translucent path, as before.
+	 */
 	private static RenderPipeline.Builder baseBuilder(String location, Optional<DepthStencilState> depth) {
-		return RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
-				.withLocation(location)
-				.withShaderDefine("ALPHA_CUTOUT", 0.1F)
+		return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withBindGroupLayout(BindGroupLayouts.FOG)
+				.withVertexShader("core/entity")
+				.withFragmentShader("core/entity")
+				.withVertexBinding(0, DefaultVertexFormat.ENTITY)
+				.withPrimitiveTopology(PrimitiveTopology.QUADS)
+				.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+				.withBindGroupLayout(BindGroupLayouts.LIGHTING)
 				.withShaderDefine("PER_FACE_LIGHTING")
-				.withBindGroupLayout(BindGroupLayouts.SAMPLER1)
-				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withShaderDefine("ALPHA_CUTOUT", 0.1F)
 				.withCull(false)
-				.withDepthStencilState(depth);
+				.withLocation(location)
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withDepthStencilState(depth)
+				.withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+				.withBindGroupLayout(BindGroupLayouts.SAMPLER2);
 	}
 
 	private static Function<Identifier, RenderType> typeFor(RenderPipeline pipeline, String name) {
 		return Util.memoize(texture -> {
-			RenderSetup setup = RenderSetup.builder(pipeline)
+			RenderSetup setup = RenderSetup.nonOitBuilder(pipeline)
 					.withTexture("Sampler0", texture)
 					.useLightmap()
 					.useOverlay()
@@ -128,7 +151,7 @@ public final class ChamsRenderType {
 		});
 	}
 
-	/** Forces the pipelines to register during client init (before first use). */
+	/** Builds the pipelines during client init, so a bad one fails at startup, not mid-game. */
 	public static void init() {
 	}
 

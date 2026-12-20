@@ -1,6 +1,5 @@
 package unlucky.utility.client.mixin;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.resources.Identifier;
@@ -41,8 +40,8 @@ public class HudMixin {
 		}
 	}
 
-	@Inject(method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
-	private void unlucky$clearChatStart(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
+	@Inject(method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("HEAD"))
+	private void unlucky$clearChatStart(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		boolean chatOpen = ((Hud) (Object) this).getChat().isChatFocused();
 		long now = System.nanoTime();
 		float dt = unlucky$hudShiftNanos == 0L ? 0f : Math.min((now - unlucky$hudShiftNanos) / 1.0e9f, 0.1f);
@@ -56,8 +55,8 @@ public class HudMixin {
 		graphics.pose().translate(0f, unlucky$hudShift);
 	}
 
-	@Inject(method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
-	private void unlucky$clearChatEnd(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo ci) {
+	@Inject(method = "extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("RETURN"))
+	private void unlucky$clearChatEnd(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		graphics.pose().popMatrix();
 	}
 

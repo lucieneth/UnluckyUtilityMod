@@ -188,7 +188,7 @@ public class BaseFinder extends Module {
 	 * chunk under a mountain is twenty.
 	 */
 	private void drainQueue() {
-		long start = PerfDebug.begin();
+		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		int budget = sectionsPerTick.getInt();
 		while (budget > 0 && !pending.isEmpty()) {
 			ChunkPos pos = pending.poll();
@@ -199,7 +199,9 @@ public class BaseFinder extends Module {
 			}
 			budget -= scan(chunk, pos);
 		}
-		PerfDebug.end("tick.BaseFinder.scan", start);
+		if (PerfDebug.ENABLED) {
+			PerfDebug.end("tick.BaseFinder.scan", start);
+		}
 	}
 
 	/**

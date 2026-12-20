@@ -1,12 +1,12 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
@@ -98,7 +98,7 @@ public class EntityOwner extends Module {
 			String name = nameOf(owner);
 			float distance = entity.distanceTo(mc().player);
 			float distanceScale = constantSize.get()
-					? 1.0f : Mth.clamp(12.0f / Math.max(distance, 1.0f), 0.35f, 1.5f);
+					? 1.0f : MathUtil.clamp(12.0f / Math.max(distance, 1.0f), 0.35f, 1.5f);
 			float s = scale.getFloat() * distanceScale;
 
 			Matrix3x2fStack pose = g.pose();

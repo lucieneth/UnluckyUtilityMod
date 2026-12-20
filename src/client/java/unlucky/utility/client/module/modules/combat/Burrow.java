@@ -1,5 +1,6 @@
 package unlucky.utility.client.module.modules.combat;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -294,8 +295,8 @@ public class Burrow extends Module {
 			return false;
 		}
 		Vec3 velocity = player.getDeltaMovement();
-		player.setDeltaMovement(Mth.clamp(dx, -CENTRE_STEP, CENTRE_STEP), velocity.y,
-				Mth.clamp(dz, -CENTRE_STEP, CENTRE_STEP));
+		player.setDeltaMovement(MathUtil.clamp(dx, -CENTRE_STEP, CENTRE_STEP), velocity.y,
+				MathUtil.clamp(dz, -CENTRE_STEP, CENTRE_STEP));
 		return true;
 	}
 

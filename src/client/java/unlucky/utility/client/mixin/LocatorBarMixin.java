@@ -3,7 +3,7 @@ package unlucky.utility.client.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.contextualbar.LocatorBar;
@@ -27,8 +27,8 @@ import unlucky.utility.client.util.HeadRenderer;
 @Mixin(LocatorBar.class)
 public class LocatorBarMixin {
 	@WrapOperation(method = "*", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIII)V"))
-	private void unlucky$headDot(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite,
+			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V"))
+	private void unlucky$headDot(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite,
 			int x, int y, int width, int height, int color, Operation<Void> original,
 			@Local(argsOnly = true) TrackedWaypoint waypoint) {
 		Heads heads = UnluckyClient.INSTANCE.modules.get(Heads.class);

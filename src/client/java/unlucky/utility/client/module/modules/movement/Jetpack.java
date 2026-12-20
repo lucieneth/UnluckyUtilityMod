@@ -5,7 +5,8 @@ import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
 import unlucky.utility.client.settings.BooleanSetting;
-import unlucky.utility.client.settings.NumberSetting;
+import unlucky.utility.client.settings.NumberSetting;
+import unlucky.utility.client.util.InputActionCoordinator;
 
 /** Hold jump to thrust upward (and forward toward your look, optionally). */
 public class Jetpack extends Module {
@@ -22,14 +23,14 @@ public class Jetpack extends Module {
 
 	@Override
 	public void onTick() {
-		if (mc().player == null || mc().gui.screen() != null || !mc().options.keyJump.isDown()
+		if (mc().player == null || mc().gui.screen() != null || !InputActionCoordinator.bodyDown(mc().options.keyJump)
 				|| (!inLiquids.get() && (mc().player.isInWater() || mc().player.isInLava()))
 				|| (!whileUsing.get() && mc().player.isUsingItem())) {
 			return;
 		}
 		Vec3 velocity = mc().player.getDeltaMovement();
 		velocity = new Vec3(velocity.x, thrust.get(), velocity.z);
-		if (forward.get() && mc().options.keyUp.isDown()) {
+		if (forward.get() && InputActionCoordinator.bodyDown(mc().options.keyUp)) {
 			Vec3 look = mc().player.getLookAngle();
 			velocity = velocity.add(look.x * forwardPush.get(), 0, look.z * forwardPush.get());
 		}

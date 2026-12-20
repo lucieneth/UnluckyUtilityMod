@@ -13,6 +13,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.IceBall;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
 import net.minecraft.world.level.block.state.BlockState;
@@ -67,6 +68,8 @@ public class ArrowDodge extends Module {
 			"Dodge thrown tridents", true));
 	public final BooleanSetting potions = add(new BooleanSetting("Potions",
 			"Dodge splash and lingering potions", false));
+	public final BooleanSetting iceBalls = add(new BooleanSetting("Ice balls",
+			"Dodge ice balls (Frostbites throw them, and they hurt more the faster they fly)", true));
 	public final BooleanSetting smallThrowables = add(new BooleanSetting("Snowballs/eggs",
 			"Dodge snowballs and eggs", false));
 	public final BooleanSetting otherProjectiles = add(new BooleanSetting("Other projectiles",
@@ -341,6 +344,9 @@ public class ArrowDodge extends Module {
 		}
 		if (projectile instanceof AbstractThrownPotion) {
 			return potions.get() ? ProjectileType.POTION : null;
+		}
+		if (projectile instanceof IceBall) {
+			return iceBalls.get() ? ProjectileType.ICE_BALL : null;
 		}
 		if (projectile instanceof Snowball) {
 			return smallThrowables.get() ? ProjectileType.SNOWBALL : null;

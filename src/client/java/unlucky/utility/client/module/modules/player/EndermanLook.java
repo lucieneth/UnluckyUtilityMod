@@ -1,7 +1,7 @@
 package unlucky.utility.client.module.modules.player;
 
+import unlucky.utility.client.util.MathUtil;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enderman;
@@ -110,7 +110,7 @@ public class EndermanLook extends Module {
 		}
 
 		float speed = rotationSpeed.getFloat();
-		float stepped = Mth.clamp(pitch + Mth.clamp(needed - pitch, -speed, speed), -90.0f, 90.0f);
+		float stepped = MathUtil.clamp(pitch + MathUtil.clamp(needed - pitch, -speed, speed), -90.0f, 90.0f);
 		if (!RotationManager.rotateIfAllowed(yaw, stepped, RotationManager.PRIORITY_PLACEMENT)) {
 			return; // a combat rotation owns the tick; do not fight it
 		}
@@ -154,9 +154,9 @@ public class EndermanLook extends Module {
 				continue;
 			}
 
-			double separation = Math.toDegrees(Math.acos(Mth.clamp(
+			double separation = Math.toDegrees(Math.acos(MathUtil.clamp(
 					view(yaw, pitch).dot(toward.normalize()), -1.0, 1.0)));
-			double cone = Math.toDegrees(Math.acos(Mth.clamp(1.0 - TOLERANCE / distance, -1.0, 1.0)));
+			double cone = Math.toDegrees(Math.acos(MathUtil.clamp(1.0 - TOLERANCE / distance, -1.0, 1.0)));
 			double wanted = cone + margin.get();
 			if (separation < wanted) {
 				worstShortfall = Math.max(worstShortfall, wanted - separation);
@@ -169,7 +169,7 @@ public class EndermanLook extends Module {
 		if (deflect.is("Down")) {
 			return 90.0f;
 		}
-		float minimum = Mth.clamp(pitch + (float) worstShortfall, -90.0f, 90.0f);
+		float minimum = MathUtil.clamp(pitch + (float) worstShortfall, -90.0f, 90.0f);
 		return stillStaring(player, yaw, minimum) ? 90.0f : minimum;
 	}
 

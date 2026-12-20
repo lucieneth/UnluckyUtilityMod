@@ -1,14 +1,14 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -240,7 +240,7 @@ public class HitEffects extends Module {
 			return;
 		}
 		float pitch = soundPitch.is("By damage")
-				? Mth.clamp(0.8f + event.amount() / 12.0f, 0.8f, 1.8f)
+				? MathUtil.clamp(0.8f + event.amount() / 12.0f, 0.8f, 1.8f)
 				: soundPitchValue.getFloat();
 		PingSound.play(sound.get(), pitch, soundVolume.getFloat());
 	}
@@ -394,7 +394,7 @@ public class HitEffects extends Module {
 		boolean sparks = effect.is("Sparks");
 		for (Effect particle : live) {
 			float remaining = 1.0f - (float) particle.age / particle.life;
-			int color = ColorUtil.multiplyAlpha(particle.color, Mth.clamp(remaining, 0.0f, 1.0f));
+			int color = ColorUtil.multiplyAlpha(particle.color, MathUtil.clamp(remaining, 0.0f, 1.0f));
 			if (color == 0) {
 				continue;
 			}
@@ -444,7 +444,7 @@ public class HitEffects extends Module {
 		int size = hitmarkerSize.getInt() + Math.round(hitmarkerSpread.getFloat() * (1.0f - remaining));
 		int x = g.guiWidth() / 2 - size / 2;
 		int y = g.guiHeight() / 2 - size / 2;
-		g.blit(RenderPipelines.GUI_TEXTURED, HITMARKER, x, y, 0.0f, 0.0f, size, size, size, size, color);
+		g.blit(GuiPipeline.TEXTURED, HITMARKER, x, y, 0.0f, 0.0f, size, size, size, size, color);
 	}
 
 	/** How many effects are alive, for the debug read-out. */

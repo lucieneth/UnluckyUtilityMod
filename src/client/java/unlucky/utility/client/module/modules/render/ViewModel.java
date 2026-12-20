@@ -1,9 +1,9 @@
 package unlucky.utility.client.module.modules.render;
 
+import unlucky.utility.client.util.MathUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
@@ -183,7 +183,7 @@ public class ViewModel extends Module {
 		if (swingMode.is("None")) {
 			return 0.0f;
 		}
-		return Mth.clamp(vanilla * swingSpeed.getFloat(), 0.0f, 1.0f);
+		return MathUtil.clamp(vanilla * swingSpeed.getFloat(), 0.0f, 1.0f);
 	}
 
 	/** Whether the eat/drink/brush hand jiggle still runs. */

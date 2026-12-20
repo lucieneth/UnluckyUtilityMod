@@ -107,7 +107,10 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
 			FrameBlur.claim(g);
 		}
@@ -115,7 +118,10 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		// frame + title bar
 		Render2D.rect(g, winX - 2, winY - 2, winW + 4, winH + 4, Theme.frame);
 		Render2D.rect(g, winX, winY, winW, winH, Theme.window);

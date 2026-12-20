@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -107,7 +107,7 @@ public class PotionHudWidget extends HudWidget {
 		int x = getX();
 		for (MobEffectInstance e : effects) {
 			int alpha = pulse(e, 255);
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(e.getEffect()),
+			g.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(e.getEffect()),
 					x, getY(), ICON, ICON, ARGB.white(alpha));
 			String r = roman(e.getAmplifier());
 			if (!r.isEmpty()) {
@@ -140,7 +140,7 @@ public class PotionHudWidget extends HudWidget {
 			if (grouping.is("Type") && previousType != null && previousType != beneficial) y += 4;
 			previousType = beneficial;
 			int alpha = pulse(e, 255);
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, Hud.getMobEffectSprite(e.getEffect()),
+			g.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(e.getEffect()),
 					getX() + 2, y, ICON, ICON, ARGB.white(alpha));
 			int tx = getX() + ICON + 6;
 			int effectColor = beneficial ? beneficialColor.get() : harmfulColor.get();

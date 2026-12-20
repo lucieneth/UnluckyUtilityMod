@@ -5,6 +5,7 @@
   "client": [
     "SodiumBlockRenderContextMixin",
     "SodiumBlockRendererMixin",
+    "SodiumLevelSliceMixin",
     "SodiumLightDataAccessMixin"
   ],
   "injectors": {

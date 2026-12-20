@@ -170,7 +170,10 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float partialTick = g.partialTicks();
 		ThemeModule theme = UnluckyClient.INSTANCE.modules.get(ThemeModule.class);
 		// The GuiRenderer mixin converts this stock full-frame blur into the
 		// registered panel rectangles before this screen is composited.
@@ -182,7 +185,10 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float partialTick = g.partialTicks();
 		hoveredDescription = null;
 		ScrollingText.beginFutureRender();
 		try {
@@ -1137,6 +1143,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 				// represents an unbound module. Leave the existing bind alone.
 				if (key == Keys.NONE) return true;
 				module.setKeyBind(key == InputConstants.KEY_ESCAPE ? Keys.NONE : key);
+				unlucky.utility.client.util.BindConflicts.warn(module);
 				listeningForBind = false;
 				BindComponent.markBound();
 				return true;

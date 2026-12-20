@@ -2,11 +2,11 @@ package unlucky.utility.client.util.tooltip;
 
 import java.util.List;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -56,7 +56,7 @@ public class BookPreviewComponent implements ClientTooltipComponent {
 		pose.pushMatrix();
 		pose.translate(x, y);
 		pose.scale(SCALE, SCALE);
-		g.blit(RenderPipelines.GUI_TEXTURED, BOOK_TEX, 0, 0, 0.0f, 0.0f, NATIVE_W, NATIVE_H, NATIVE_W, NATIVE_H, WHITE);
+		g.blit(GuiPipeline.TEXTURED, BOOK_TEX, 0, 0, 0.0f, 0.0f, NATIVE_W, NATIVE_H, NATIVE_W, NATIVE_H, WHITE);
 		pose.popMatrix();
 
 		Font f = Minecraft.getInstance().font;

@@ -7,12 +7,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -369,7 +369,10 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
 			FrameBlur.claim(g);
 		}
@@ -377,7 +380,10 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
+		float a = g.partialTicks();
 		hoveredDescription = null;
 		applyMode();
 		// The toolbar and the tooltip live outside the frame and never zoom, so both readings
@@ -488,7 +494,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 		// diagonal hatching is the content-area background; module boxes paint an
 		// opaque interior over it, so the stripes only show in the gaps between them
-		g.blitSprite(RenderPipelines.GUI_TEXTURED, STRIPES, contentX, sidebarTop, contentWidth, contentBottom - sidebarTop);
+		g.blitSprite(GuiPipeline.TEXTURED, STRIPES, contentX, sidebarTop, contentWidth, contentBottom - sidebarTop);
 
 		int flowTop = contentTop;
 		if (searchActive) {
@@ -626,7 +632,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	/** The selected tab cell: lighter body + skeet hatching + top/bottom border edges. */
 	private void drawActiveTab(GuiGraphicsExtractor g, int tabY) {
 		Render2D.rect(g, windowX + 1, tabY, SIDEBAR + 1, TAB_HEIGHT, Theme.window);
-		g.blitSprite(RenderPipelines.GUI_TEXTURED, STRIPES, windowX + 1, tabY, SIDEBAR + 1, TAB_HEIGHT);
+		g.blitSprite(GuiPipeline.TEXTURED, STRIPES, windowX + 1, tabY, SIDEBAR + 1, TAB_HEIGHT);
 		Render2D.rect(g, windowX + 1, tabY, SIDEBAR + 1, 1, Theme.frameBevel);
 		Render2D.rect(g, windowX + 1, tabY + TAB_HEIGHT - 1, SIDEBAR + 1, 1, Theme.frameBevel);
 	}
@@ -638,7 +644,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	 * the icon scales to {@code size} regardless of the PNG's native resolution.
 	 */
 	private void drawIcon(GuiGraphicsExtractor g, Identifier icon, int cx, int cy, int size, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, icon, cx - size / 2, cy - size / 2,
+		g.blit(GuiPipeline.TEXTURED, icon, cx - size / 2, cy - size / 2,
 				0.0f, 0.0f, size, size, size, size, color);
 	}
 

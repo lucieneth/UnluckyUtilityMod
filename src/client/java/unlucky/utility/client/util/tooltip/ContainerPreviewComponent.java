@@ -2,10 +2,10 @@ package unlucky.utility.client.util.tooltip;
 
 import java.util.List;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import unlucky.utility.client.UnluckyClientMod;
@@ -66,7 +66,7 @@ public class ContainerPreviewComponent implements ClientTooltipComponent {
 	public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor g) {
 		if (guiStyle) {
 			Identifier panel = enderChest ? ENDER_TEX : PANEL_TEX;
-			g.blit(RenderPipelines.GUI_TEXTURED, panel, x, y, 0.0f, 0.0f, PANEL_W, PANEL_H, PANEL_W, PANEL_H, WHITE);
+			g.blit(GuiPipeline.TEXTURED, panel, x, y, 0.0f, 0.0f, PANEL_W, PANEL_H, PANEL_W, PANEL_H, WHITE);
 			int shown = Math.min(items.size(), PANEL_SLOTS);
 			for (int i = 0; i < shown; i++) {
 				int ix = x + PANEL_ITEM_INSET + (i % COLS) * SLOT;
@@ -77,7 +77,7 @@ public class ContainerPreviewComponent implements ClientTooltipComponent {
 			for (int i = 0; i < items.size(); i++) {
 				int sx = x + (i % COLS) * SLOT;
 				int sy = y + (i / COLS) * SLOT;
-				g.blit(RenderPipelines.GUI_TEXTURED, SLOT_TEX, sx, sy, 0.0f, 0.0f, SLOT, SLOT, SLOT, SLOT, WHITE);
+				g.blit(GuiPipeline.TEXTURED, SLOT_TEX, sx, sy, 0.0f, 0.0f, SLOT, SLOT, SLOT, SLOT, WHITE);
 				drawItem(g, font, items.get(i), sx + 1, sy + 1);
 			}
 		}
