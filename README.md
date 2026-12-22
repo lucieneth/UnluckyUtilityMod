@@ -4,7 +4,7 @@
 
 **A Fabric utility client that cares how it looks.**
 
-Two ClickGUI styles, a HUD you can drag anywhere, a full ESP suite, and 208 modules,<br>
+Two ClickGUI styles, a HUD you can drag anywhere, a full ESP suite, and 215 modules,<br>
 built for singleplayer and anarchy servers.
 
 [![Release](https://img.shields.io/github/v/release/lucieneth/UnluckyUtilityMod?style=for-the-badge&color=8b5cf6&label=download)](https://github.com/lucieneth/UnluckyUtilityMod/releases/latest)
@@ -65,7 +65,7 @@ schematic printing, highway building and a long list of small quality-of-life fi
 
 <div align="center">
   <img src=".github/assets/hud-editor.jpg" alt="HUD editor" width="100%" />
-  <br><b>HUD editor</b>: drag, snap, duplicate and restyle 24 widgets
+  <br><b>HUD editor</b>: drag, snap, duplicate and restyle 25 widgets
 </div>
 
 ## Highlights
@@ -83,6 +83,9 @@ schematic printing, highway building and a long list of small quality-of-life fi
   bar. Rotations are silent, so your body turns while your camera stays put.
 - **Builders that build.** Print Litematica schematics, pave highways, dig out a box between
   two corners, or catalogue every chest in your base with ChestManager and search it later.
+- **Seed Finder.** Type a seed in the ClickGUI and get its biome map for the Overworld, Nether and
+  End, then jump to the nearest biome you pick. It runs the game's own world generation, so it
+  matches normal vanilla worlds of this version. Datapacks, Large Biomes and Amplified aren't covered.
 - **Capes for everyone.** Official capes come straight from Mojang. Community capes stream live
   from the [Capes repo](https://github.com/lucieneth/Capes), so new capes show up without an update.
 
@@ -131,7 +134,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>🧍 Player</b> (32 modules)</summary>
+<summary><b>🧍 Player</b> (33 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -155,6 +158,7 @@ Click a category to see everything in it. Every module is listed.
 | EndermanLook | Keeps your server-side look away from an enderman's eyes |
 | FakePlayer | Spawns client-only practice targets |
 | FastUse | Removes the delay between right-click uses |
+| FreezeGuard | Puts on a leather piece while you freeze, and warns about Frostbite |
 | GhostHand | Uses interactable blocks behind an obstruction, at legal reach |
 | Honker | Honks at arriving players |
 | HotbarLoadout | Restores a saved creative hotbar in survival with full components intact |
@@ -172,7 +176,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>🏃 Movement</b> (42 modules)</summary>
+<summary><b>🏃 Movement</b> (43 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -224,7 +228,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>👁️ Render</b> (49 modules)</summary>
+<summary><b>👁️ Render</b> (51 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -268,6 +272,7 @@ Click a category to see everything in it. Every module is listed.
 | RainbowEnchant | Recolours the enchantment glint |
 | Shader | Silhouette highlighting through the ESP mask |
 | Slice | Cuts the terrain away along a plane, like a section view, so you can see inside it |
+| SpikeESP | Marks icicles and dripstone that can fall on you, and warns before you land on one |
 | TimeChanger | Changes the rendered time of day |
 | TNTTimer | Shows primed TNT fuse time and who lit it |
 | Tracers | Draws lines to selected entities |
@@ -283,7 +288,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>🌍 World</b> (34 modules)</summary>
+<summary><b>🌍 World</b> (35 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -302,6 +307,7 @@ Click a category to see everything in it. Every module is listed.
 | BannerData | Right-click a banner to read its data |
 | BaseFinder | Flags chunks somebody has built in, and remembers them per server |
 | BlockAirPlace | Place blocks against air |
+| CaveFinder | Finds the cave biome you pick, through walls |
 | ChatSigns | Reads nearby signs into chat |
 | ChestManager | A searchable record of every chest in your base (`.cm`) |
 | Excavator | Digs out the box between two corners (`.excavate`) |
@@ -326,7 +332,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>🧰 Misc</b> (16 modules)</summary>
+<summary><b>🧰 Misc</b> (17 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -342,6 +348,7 @@ Click a category to see everything in it. Every module is listed.
 | GamemodeNotifier | Tells you when players switch gamemode |
 | Greentext | Prefixes your chat with `>` so the server shows it green |
 | InventoryInfo | Richer tooltips: shulker, ender chest, map, banner and book previews |
+| JukeboxControls | Shuffles, sorts and queues songs in the jukebox playlist |
 | Notifier | Alerts for visual range, totem pops and low durability |
 | Panic | One key that turns off everything the server can see |
 | SoundLocator | Logs nearby sounds with coordinates |
@@ -365,7 +372,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>🖥️ HUD widgets</b> (24 widgets)</summary>
+<summary><b>🖥️ HUD widgets</b> (25 widgets)</summary>
 <br>
 
 | Widget | What it shows |
@@ -377,6 +384,7 @@ Click a category to see everything in it. Every module is listed.
 | Coords | Your position, plus the other dimension's coordinates |
 | CrystalMap | Your target plus a little 3D map of every crystal spot around them, coloured by damage |
 | CustomText | Whatever you want it to say |
+| Freeze | Freezing effect timer, frost meter and leather immunity |
 | Greeter | A friendly hello |
 | Info | FPS, ping, TPS and time rows |
 | InventoryViewer | Your inventory, always visible |
@@ -448,6 +456,9 @@ which lives on the `26.2` branch.
 Any module can be bound to a key from its **Bind** row in the ClickGUI. The icon bar at the
 top switches between the ClickGUI, HUD editor, Friends and Configs, and it works from the title
 screen too. Everything saves to `config/unlucky/` automatically.
+
+A fresh install turns on only visual basics such as Fullbright, Zoom and inventory previews.
+Everything else is off until you switch it on.
 
 There's also an in-game **skin and cape changer** on the title screen. It makes real account
 changes through Mojang's API, not spoofed ones.

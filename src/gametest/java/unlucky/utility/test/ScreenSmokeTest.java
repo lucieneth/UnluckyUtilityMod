@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unlucky.utility.client.UnluckyClient;
+import unlucky.utility.client.gui.seeds.SeedFinderCheck;
 import unlucky.utility.client.gui.alts.AltsScreen;
 import unlucky.utility.client.gui.clickgui.BlockPickerPopup;
 import unlucky.utility.client.gui.clickgui.BrewQueuePopup;
@@ -73,6 +74,7 @@ public class ScreenSmokeTest implements FabricClientGameTest {
 			renderEveryWidget(context);
 			chatCommandUi(context);
 		}
+		SeedFinderCheck.run(context);
 
 		LOGGER.info("[smoke] all screens rendered clean");
 	}
@@ -123,6 +125,8 @@ public class ScreenSmokeTest implements FabricClientGameTest {
 				// the Preview tab draws your skin with no world and the live player in one
 				context.runOnClient(mc -> ClickGuiScreen.selectPreview());
 				show(context, phase, "ClickGUI Skeet Preview", () -> ClickGuiScreen.create(null));
+				context.runOnClient(mc -> ClickGuiScreen.selectSeeds());
+				show(context, phase, "ClickGUI Skeet Seed Finder", () -> ClickGuiScreen.create(null));
 				context.runOnClient(mc -> ClickGuiScreen.selectCategory(Category.values()[0]));
 			}
 			blockPreview(context, phase, style);

@@ -18,6 +18,7 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.BlursBackground;
 import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.chests.ChestPanel;
+import unlucky.utility.client.gui.seeds.SeedPanel;
 import unlucky.utility.client.gui.clickgui.component.ActionComponent;
 import unlucky.utility.client.gui.clickgui.component.BindComponent;
 import unlucky.utility.client.gui.clickgui.component.BooleanComponent;
@@ -72,6 +73,8 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	private static final int PREVIEW_WIDE_H = 180;
 	/** Chests panel at three columns' width with its 3D scene, or one with just the list; saved with the layout. */
 	private static boolean chestsWide = true;
+	/** Seed Finder at three columns' width with its map, or one with just the controls; saved with the layout. */
+	private static boolean seedsWide = true;
 	/* v5 discards older layouts so everyone picks up the corner-pinned Preview and Chests. */
 	private static final int LAYOUT_VERSION = 5;
 	/** Classic GUIs are arranged by the player, not reflowed into a fixed dashboard. */
@@ -79,6 +82,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	private static Position searchPosition;
 	private static Position previewPosition;
 	private static Position chestsPosition;
+	private static Position seedsPosition;
 	/*
 	 * Future is glass over the game, not a modal dialog.  The stock GUI blur API
 	 * is deliberately frame-wide (it has no clipped/per-rectangle variant), so
@@ -96,6 +100,8 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	private FuturePanel previewPanel;
 	private final FutureChestsPanel chestsPanel = new FutureChestsPanel();
 	private boolean draggingChestsPanel;
+	private final FutureSeedsPanel seedsPanel = new FutureSeedsPanel();
+	private boolean draggingSeedsPanel;
 	private String hoveredDescription;
 	private FuturePanel draggingPanel;
 	private boolean draggingSearchPanel;
@@ -130,6 +136,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		previewPanel = new FuturePanel(null, previewModules, new RenderPreview(null, 25.0f))
 				.withBlocks(blockModules, new BlockScene());
 		chestsPanel.content.open();
+		seedsPanel.content.open();
 	}
 
 	/** Shows the Preview panel's block scene or character. Used by screen tests. */
@@ -166,6 +173,18 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			int chestsWidth = chestsWide ? 3 * PANEL_W + 2 * GAP : PANEL_W;
 			int chestsHeight = chestsWide ? FutureChestsPanel.WIDE_H : FutureChestsPanel.NARROW_H;
 			chestsPosition = new Position(width - chestsWidth - MARGIN, height - PANEL_BOTTOM - chestsHeight);
+		}
+		// Seed Finder goes left of Chests, folded when the map would not fit there
+		if (seedsPosition == null) {
+			int chestsHeight = chestsWide ? FutureChestsPanel.WIDE_H : FutureChestsPanel.NARROW_H;
+			int wide = 3 * PANEL_W + 2 * GAP;
+			seedsWide = chestsPosition.x - GAP - wide >= 0;
+			int left = chestsPosition.x - GAP - (seedsWide ? wide : PANEL_W);
+			if (left < 0) { // Chests was dragged to the left edge: take its other side
+				left = chestsPosition.x + (chestsWide ? wide : PANEL_W) + GAP;
+			}
+			int seedsHeight = seedsWide ? FutureSeedsPanel.WIDE_H : FutureSeedsPanel.NARROW_H;
+			seedsPosition = new Position(left, Math.max(0, chestsPosition.y + chestsHeight - seedsHeight));
 		}
 	}
 
@@ -216,6 +235,13 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			}
 			chestsPanel.setBounds(width, height);
 			chestsPanel.render(g, mouseX, mouseY);
+			seedsPanel.setBounds(width, height);
+			seedsPanel.render(g, mouseX, mouseY);
+			// these two cover the rows under them, so those rows' descriptions stay hidden
+			if (Render2D.hovered(mouseX, mouseY, chestsPanel.x, chestsPanel.y, chestsPanel.width, chestsPanel.height)
+					|| Render2D.hovered(mouseX, mouseY, seedsPanel.x, seedsPanel.y, seedsPanel.width, seedsPanel.height)) {
+				hoveredDescription = null;
+			}
 		} finally {
 			ScrollingText.endFutureRender();
 		}
@@ -271,7 +297,8 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		if (BlockPickerPopup.mouseScrolled(scrollY, height) || MobPickerPopup.mouseScrolled(scrollY)
 				|| BrewQueuePopup.mouseScrolled(scrollY) || ItemPickerPopup.mouseScrolled(scrollY)
 				|| PatternPopup.mouseScrolled(scrollY) || AreaPopup.mouseScrolled(scrollY)) return true;
-		// the Chests panel is drawn over the others, so it hears the wheel first
+		// Seed Finder and Chests are drawn over the others, so they hear the wheel first
+		if (seedsPanel.content.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		if (chestsPanel.content.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		if (searchPanel.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		for (FuturePanel panel : allPanels()) {
@@ -298,6 +325,27 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 				|| PatternPopup.mouseClicked(x, y, event.button(), width, height)
 				|| AreaPopup.mouseClicked(x, y, event.button(), width, height)
 				|| ItemPickerPopup.mouseClicked(x, y, event.button(), width, height)) return true;
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			if (seedsPanel.widthToggleHovered(x, y)) {
+				seedsWide = !seedsWide;
+				return true;
+			}
+			if (seedsPanel.headerHovered(x, y)) {
+				searchPanel.unfocus();
+				chestsPanel.content.unfocus();
+				seedsPanel.content.unfocus();
+				draggingSeedsPanel = true;
+				dragOffsetX = (int) x - seedsPanel.x;
+				dragOffsetY = (int) y - seedsPanel.y;
+				return true;
+			}
+		}
+		// drawn last, so it is asked before anything it may cover; a click elsewhere drops its focus
+		if (seedsPanel.content.mouseClicked(x, y, event.button())) {
+			searchPanel.unfocus();
+			chestsPanel.content.unfocus();
+			return true;
+		}
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			if (previewPanel.widthToggleHovered(x, y)) {
 				previewWide = !previewWide;
@@ -364,6 +412,11 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			chestsPanel.moveTo((int) x - dragOffsetX, (int) y - dragOffsetY, width, height);
 			return true;
 		}
+		if (draggingSeedsPanel) {
+			seedsPanel.moveTo((int) x - dragOffsetX, (int) y - dragOffsetY, width, height);
+			return true;
+		}
+		if (seedsPanel.content.mouseDragged(x, y)) return true;
 		if (chestsPanel.content.mouseDragged(x, y)) return true;
 		searchPanel.mouseDragged(x, y);
 		for (FuturePanel panel : allPanels()) panel.mouseDragged(x, y);
@@ -381,6 +434,8 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		draggingPanel = null;
 		draggingSearchPanel = false;
 		draggingChestsPanel = false;
+		draggingSeedsPanel = false;
+		seedsPanel.content.mouseReleased();
 		chestsPanel.content.mouseReleased(event.x(), event.y());
 		searchPanel.mouseReleased();
 		for (FuturePanel panel : allPanels()) panel.mouseReleased();
@@ -392,6 +447,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		if (BlockPickerPopup.isOpen()) return BlockPickerPopup.charTyped(event);
 		if (ItemPickerPopup.isOpen()) return ItemPickerPopup.charTyped(event);
 		if (BrewQueuePopup.isOpen()) return BrewQueuePopup.charTyped(event);
+		if (seedsPanel.content.charTyped(event)) return true;
 		if (chestsPanel.content.charTyped(event)) return true;
 		if (searchPanel.charTyped(event)) return true;
 		for (FuturePanel panel : allPanels()) if (panel.charTyped(event)) return true;
@@ -425,11 +481,13 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) PatternPopup.close();
 			return true;
 		}
+		if (seedsPanel.content.keyPressed(event)) return true;
 		if (chestsPanel.content.keyPressed(event)) return true;
 		if (searchPanel.keyPressed(event)) return true;
 		for (FuturePanel panel : allPanels()) if (panel.keyPressed(event)) return true;
 		if (event.key() == InputConstants.KEY_F && event.hasControlDown()) {
 			chestsPanel.content.unfocus();
+			seedsPanel.content.unfocus();
 			searchPanel.focus();
 			return true;
 		}
@@ -446,7 +504,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	public boolean isTyping() {
 		if (BlockPickerPopup.isOpen() || MobPickerPopup.isOpen() || ItemPickerPopup.isOpen() || BrewQueuePopup.isOpen()
 				|| PatternPopup.isOpen() || AreaPopup.isOpen()) return true;
-		if (searchPanel.typing() || chestsPanel.content.typing()) return true;
+		if (searchPanel.typing() || chestsPanel.content.typing() || seedsPanel.content.typing()) return true;
 		for (FuturePanel panel : allPanels()) if (panel.typing()) return true;
 		return false;
 	}
@@ -493,6 +551,13 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			result.add("chests", point);
 		}
 		result.addProperty("chestsWide", chestsWide);
+		if (seedsPosition != null) {
+			JsonObject point = new JsonObject();
+			point.addProperty("x", seedsPosition.x);
+			point.addProperty("y", seedsPosition.y);
+			result.add("seeds", point);
+			result.addProperty("seedsWide", seedsWide);
+		}
 		return result;
 	}
 
@@ -504,6 +569,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			searchPosition = null;
 			previewPosition = null;
 			chestsPosition = null;
+			seedsPosition = null;
 			return;
 		}
 		for (Category category : Category.values()) {
@@ -521,6 +587,14 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		}
 		previewWide = !saved.has("previewWide") || saved.get("previewWide").getAsBoolean();
 		chestsWide = !saved.has("chestsWide") || saved.get("chestsWide").getAsBoolean();
+		// absent from layouts saved before Seed Finder existed; ensureDefaultPositions places it then
+		if (saved.has("seeds") && saved.get("seeds").isJsonObject()) {
+			JsonObject point = saved.getAsJsonObject("seeds");
+			if (point.has("x") && point.has("y")) {
+				seedsPosition = new Position(point.get("x").getAsInt(), point.get("y").getAsInt());
+				seedsWide = !saved.has("seedsWide") || saved.get("seedsWide").getAsBoolean();
+			}
+		}
 		if (saved.has("chests") && saved.get("chests").isJsonObject()) {
 			JsonObject point = saved.getAsJsonObject("chests");
 			if (point.has("x") && point.has("y")) {
@@ -591,6 +665,61 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
 			String toggle = widthToggle();
 			ScrollingText.draw(g, "Chests", x + 5, y + 2, width - Render2D.width(toggle) - 11, Theme.text);
+			Render2D.textNoShadow(g, toggle, x + width - Render2D.width(toggle) - 3, y + 2,
+					widthToggleHovered(mouseX, mouseY) ? Theme.text : Theme.textDim);
+			content.render(g, x + 4, y + HEADER_H + 3, width - 8, height - HEADER_H - 7, mouseX, mouseY, accent);
+		}
+	}
+
+	/**
+	 * Seed Finder as a Future window, beside Chests and the same size: controls left of the map, or
+	 * folded to one column of just the controls.
+	 */
+	private static final class FutureSeedsPanel {
+		private static final int WIDE_H = 240;
+		private static final int NARROW_H = 250;
+		private static final String NARROW = "><", WIDE = "<>";
+		final SeedPanel content = new SeedPanel(SeedPanel.Style.FUTURE);
+		int x, y, width, height;
+
+		void setBounds(int screenWidth, int screenHeight) {
+			width = Math.max(MIN_W, Math.min(seedsWide ? 3 * PANEL_W + 2 * GAP : PANEL_W, screenWidth - 2 * MARGIN));
+			// its own size wherever it sits: it stops at the screen's edge rather than shrinking into it,
+			// and only a screen too small for it cuts it down
+			height = Math.min(seedsWide ? WIDE_H : NARROW_H, Math.max(HEADER_H + 80, screenHeight - PANEL_BOTTOM));
+			x = Math.clamp(seedsPosition.x, 0, Math.max(0, screenWidth - width));
+			y = Math.clamp(seedsPosition.y, 0, Math.max(0, screenHeight - PANEL_BOTTOM - height));
+		}
+
+		void moveTo(int x, int y, int screenWidth, int screenHeight) {
+			this.x = Math.clamp(x, 0, Math.max(0, screenWidth - width));
+			this.y = Math.clamp(y, 0, Math.max(0, screenHeight - PANEL_BOTTOM - height));
+			seedsPosition.x = this.x;
+			seedsPosition.y = this.y;
+		}
+
+		private String widthToggle() {
+			return seedsWide ? NARROW : WIDE;
+		}
+
+		boolean widthToggleHovered(double mouseX, double mouseY) {
+			int toggleW = Render2D.width(widthToggle()) + 6;
+			return Render2D.hovered(mouseX, mouseY, x + width - toggleW, y, toggleW, HEADER_H);
+		}
+
+		boolean headerHovered(double mouseX, double mouseY) {
+			return Render2D.hovered(mouseX, mouseY, x, y, width, HEADER_H);
+		}
+
+		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+			FuturePanelBlur.registerPanel(x, y, width, height);
+			int accent = futureColor();
+			g.outline(x, y, width, height, ColorUtil.withAlpha(accent, 212));
+			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, futurePanelBody());
+			Render2D.rect(g, x + 1, y + 1, width - 2, HEADER_H - 1, ColorUtil.withAlpha(accent, 135));
+			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
+			String toggle = widthToggle();
+			ScrollingText.draw(g, "Seed Finder", x + 5, y + 2, width - Render2D.width(toggle) - 11, Theme.text);
 			Render2D.textNoShadow(g, toggle, x + width - Render2D.width(toggle) - 3, y + 2,
 					widthToggleHovered(mouseX, mouseY) ? Theme.text : Theme.textDim);
 			content.render(g, x + 4, y + HEADER_H + 3, width - 8, height - HEADER_H - 7, mouseX, mouseY, accent);

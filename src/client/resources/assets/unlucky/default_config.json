@@ -4,7 +4,7 @@
   "consoleKey": 59,
   "modules": {
     "3DSkinLayers": {
-      "enabled": false,
+      "enabled": true,
       "settings": {
         "Head": {
           "value": true
@@ -1009,6 +1009,44 @@
         }
       }
     },
+    "BlockOutline": {
+      "enabled": true,
+      "settings": {
+        "Box mode": {
+          "value": "Vanilla shape"
+        },
+        "Shape": {
+          "value": "Outline"
+        },
+        "Color mode": {
+          "value": "Static"
+        },
+        "Side color": {
+          "value": 814846353
+        },
+        "Line color": {
+          "value": -8552193
+        },
+        "Line width": {
+          "value": 1.5
+        },
+        "Through walls": {
+          "value": false
+        },
+        "Hide when inside": {
+          "value": true
+        },
+        "Show fluids": {
+          "value": false
+        },
+        "Distance fade": {
+          "value": false
+        },
+        "Placement face marker": {
+          "value": true
+        }
+      }
+    },
     "BoatFly": {
       "enabled": false,
       "settings": {
@@ -1123,7 +1161,7 @@
       }
     },
     "CameraTweaks": {
-      "enabled": true,
+      "enabled": false,
       "settings": {
         "Distance": {
           "value": 4.0
@@ -1817,7 +1855,7 @@
       }
     },
     "Fullbright": {
-      "enabled": false,
+      "enabled": true,
       "settings": {
         "Intensity": {
           "value": 1.0
@@ -1915,7 +1953,7 @@
           "value": false
         },
         "HUD border opacity": {
-          "value": 51.0
+          "value": 45.0
         },
         "Screen padding": {
           "value": 0.0
@@ -1952,7 +1990,7 @@
       }
     },
     "HealthIndicators": {
-      "enabled": true,
+      "enabled": false,
       "settings": {
         "Players": {
           "value": true
@@ -2141,7 +2179,7 @@
           "value": true
         },
         "Byte size": {
-          "value": false
+          "value": true
         }
       }
     },
@@ -3017,7 +3055,7 @@
           "value": "All"
         },
         "Restock base": {
-          "value": "404 97 583"
+          "value": ""
         },
         "Shulker restock": {
           "value": true
@@ -3739,7 +3777,7 @@
           "value": -7319841
         },
         "Color": {
-          "value": -14559520
+          "value": -15285249
         },
         "Blur": {
           "value": true
@@ -3751,19 +3789,25 @@
           "value": "Rainbow"
         },
         "Top bar color": {
-          "value": -4637379
+          "value": -7882435
         },
         "Top bar speed": {
           "value": 1.0
         },
         "GUI scaling": {
-          "value": "Zoom"
+          "value": "Reflow"
         },
         "GUI opens on": {
           "value": "Search"
         },
         "Module lines": {
-          "value": 10.0
+          "value": 12.0
+        },
+        "Snow": {
+          "value": "Winter"
+        },
+        "Snow amount": {
+          "value": 0.5
         }
       }
     },
@@ -3940,7 +3984,7 @@
       "enabled": true,
       "settings": {
         "Style": {
-          "value": "\u00e1\u00b4\u015b\u0118\u017a"
+          "value": "ᴜʟ"
         },
         "Tablist marker": {
           "value": true
@@ -3952,7 +3996,7 @@
           "value": true
         },
         "My marker color": {
-          "value": -11121665
+          "value": -6987265
         }
       }
     },
@@ -4303,7 +4347,7 @@
       "enabled": true,
       "settings": {
         "Factor": {
-          "value": 6.5
+          "value": 3.5
         },
         "Zoom key": {
           "value": 67
@@ -4473,7 +4517,7 @@
           "value": "Gradient"
         },
         "Array saturation": {
-          "value": 0.45
+          "value": 0.8
         },
         "RGB speed": {
           "value": 1.0
@@ -4563,7 +4607,7 @@
     },
     "Info": {
       "fx": 0.0,
-      "fy": 0.04426229508196721,
+      "fy": 0.0449438202247191,
       "settings": {
         "Info": {
           "value": true
@@ -4608,7 +4652,7 @@
           "value": false
         },
         "Info server": {
-          "value": false
+          "value": true
         },
         "Info dimension": {
           "value": false
@@ -4685,8 +4729,8 @@
       }
     },
     "TargetHUD": {
-      "fx": 0.5,
-      "fy": 0.7722772277227723,
+      "fx": 0.7813620071684588,
+      "fy": 0.46190476190476193,
       "settings": {
         "TargetHUD": {
           "value": false
@@ -4887,7 +4931,7 @@
           "value": 0.0
         },
         "Background mode": {
-          "value": "None"
+          "value": "Widget"
         },
         "Corner radius": {
           "value": 4.0
@@ -4940,8 +4984,8 @@
       }
     },
     "Keystrokes": {
-      "fx": 0.3,
-      "fy": 0.0,
+      "fx": 0.0008278145695364238,
+      "fy": 0.1624790619765494,
       "settings": {
         "Keystrokes": {
           "value": false
@@ -4968,10 +5012,10 @@
           "value": 120.0
         },
         "CPS graph": {
-          "value": true
+          "value": false
         },
         "Mouse scroll": {
-          "value": true
+          "value": false
         },
         "Layout locked": {
           "value": false
@@ -5266,9 +5310,93 @@
         }
       }
     },
+    "Freeze": {
+      "fx": 0.0,
+      "fy": 0.0,
+      "settings": {
+        "Freeze": {
+          "value": false
+        },
+        "Freeze bg": {
+          "value": true
+        },
+        "Freeze always": {
+          "value": false
+        },
+        "Layout locked": {
+          "value": false
+        },
+        "Screen anchor": {
+          "value": "Free"
+        },
+        "Anchor margin": {
+          "value": 8.0
+        },
+        "Widget scale": {
+          "value": 1.0
+        },
+        "Widget opacity": {
+          "value": 100.0
+        },
+        "Extra padding": {
+          "value": 0.0
+        },
+        "Background mode": {
+          "value": "Widget"
+        },
+        "Corner radius": {
+          "value": 4.0
+        },
+        "Border mode": {
+          "value": "Widget"
+        },
+        "Accent mode": {
+          "value": "Theme"
+        },
+        "Accent color": {
+          "value": -11149842
+        },
+        "Accent color 2": {
+          "value": -7643905
+        },
+        "RGB speed": {
+          "value": 1.0
+        },
+        "Text scale": {
+          "value": 1.0
+        },
+        "Text font": {
+          "value": "Normal"
+        },
+        "Text style": {
+          "value": "Shadow"
+        },
+        "Uppercase text": {
+          "value": false
+        },
+        "Animation": {
+          "value": "Off"
+        },
+        "Animation speed": {
+          "value": 1.0
+        },
+        "Animation direction": {
+          "value": "Right"
+        },
+        "Layout density": {
+          "value": "Normal"
+        },
+        "Layout orientation": {
+          "value": "Widget"
+        },
+        "Content alignment": {
+          "value": "Auto"
+        }
+      }
+    },
     "Brewing": {
       "fx": 0.0,
-      "fy": 0.6862302483069977,
+      "fy": 0.3945578231292517,
       "settings": {
         "Brewing": {
           "value": true
@@ -5366,7 +5494,7 @@
       }
     },
     "Printer": {
-      "fx": 0.1767857142857143,
+      "fx": 0.6923076923076923,
       "fy": 0.0,
       "settings": {
         "Printer": {
@@ -5400,7 +5528,7 @@
           "value": true
         },
         "Printer compact": {
-          "value": true
+          "value": false
         },
         "Printer max width": {
           "value": 150.0
@@ -5492,7 +5620,7 @@
       }
     },
     "Materials": {
-      "fx": 0.8725135623869801,
+      "fx": 0.8141592920353983,
       "fy": 0.0,
       "settings": {
         "Materials": {
@@ -5600,7 +5728,7 @@
       }
     },
     "Layers": {
-      "fx": 0.7208480565371025,
+      "fx": 0.5569620253164557,
       "fy": 0.0,
       "settings": {
         "Layers": {
@@ -5816,7 +5944,7 @@
       }
     },
     "Speedometer": {
-      "fx": 0.11138411138411139,
+      "fx": 0.15699100572363042,
       "fy": 1.0,
       "settings": {
         "Speedometer": {
@@ -5921,8 +6049,8 @@
       }
     },
     "InventoryViewer": {
-      "fx": 0.0,
-      "fy": 0.4123006833712984,
+      "fx": 0.05244122965641953,
+      "fy": 0.6025848142164781,
       "settings": {
         "InventoryViewer": {
           "value": false
@@ -5952,7 +6080,7 @@
           "value": 0.0
         },
         "Background mode": {
-          "value": "Gradient"
+          "value": "Widget"
         },
         "Corner radius": {
           "value": 4.0
@@ -6092,11 +6220,11 @@
       }
     },
     "SessionInfo": {
-      "fx": 1.0,
-      "fy": 0.15165876777251186,
+      "fx": 0.0,
+      "fy": 0.6892911010558069,
       "settings": {
         "SessionInfo": {
-          "value": true
+          "value": false
         },
         "Session bg": {
           "value": false
@@ -6105,13 +6233,13 @@
           "value": true
         },
         "Session kills": {
-          "value": true
+          "value": false
         },
         "Session deaths": {
-          "value": true
+          "value": false
         },
         "Session K/D": {
-          "value": true
+          "value": false
         },
         "Layout locked": {
           "value": false
@@ -6279,7 +6407,7 @@
       "fy": 0.0,
       "settings": {
         "Radar": {
-          "value": true
+          "value": false
         },
         "Radar bg": {
           "value": true
@@ -6292,6 +6420,18 @@
         },
         "Radar rotate": {
           "value": true
+        },
+        "Radar terrain": {
+          "value": true
+        },
+        "Radar terrain opacity": {
+          "value": 85.0
+        },
+        "Radar heads": {
+          "value": true
+        },
+        "Radar head size": {
+          "value": 8.0
         },
         "Radar players": {
           "value": true
@@ -6391,8 +6531,101 @@
         }
       }
     },
+    "CrystalMap": {
+      "fx": 0.64,
+      "fy": 0.6187845303867403,
+      "settings": {
+        "CrystalMap": {
+          "value": false
+        },
+        "CrystalMap view": {
+          "value": "3D"
+        },
+        "CrystalMap bg": {
+          "value": true
+        },
+        "CrystalMap size": {
+          "value": 130.0
+        },
+        "CrystalMap labels": {
+          "value": 5.0
+        },
+        "CrystalMap follow view": {
+          "value": true
+        },
+        "Layout locked": {
+          "value": false
+        },
+        "Screen anchor": {
+          "value": "Free"
+        },
+        "Anchor margin": {
+          "value": 8.0
+        },
+        "Widget scale": {
+          "value": 1.0
+        },
+        "Widget opacity": {
+          "value": 100.0
+        },
+        "Extra padding": {
+          "value": 0.0
+        },
+        "Background mode": {
+          "value": "Widget"
+        },
+        "Corner radius": {
+          "value": 4.0
+        },
+        "Border mode": {
+          "value": "Widget"
+        },
+        "Accent mode": {
+          "value": "Theme"
+        },
+        "Accent color": {
+          "value": -11149842
+        },
+        "Accent color 2": {
+          "value": -7643905
+        },
+        "RGB speed": {
+          "value": 1.0
+        },
+        "Text scale": {
+          "value": 1.0
+        },
+        "Text font": {
+          "value": "Normal"
+        },
+        "Text style": {
+          "value": "Shadow"
+        },
+        "Uppercase text": {
+          "value": false
+        },
+        "Animation": {
+          "value": "Off"
+        },
+        "Animation speed": {
+          "value": 1.0
+        },
+        "Animation direction": {
+          "value": "Right"
+        },
+        "Layout density": {
+          "value": "Normal"
+        },
+        "Layout orientation": {
+          "value": "Widget"
+        },
+        "Content alignment": {
+          "value": "Auto"
+        }
+      }
+    },
     "CompassBar": {
-      "fx": 0.5,
+      "fx": 0.48534798534798534,
       "fy": 0.0,
       "settings": {
         "Compass bar": {
@@ -6576,7 +6809,7 @@
     },
     "Greeter": {
       "fx": 0.0,
-      "fy": 0.024390243902439025,
+      "fy": 0.024096385542168676,
       "settings": {
         "Greeter": {
           "value": true
@@ -6659,7 +6892,7 @@
       }
     },
     "ItemPickups": {
-      "fx": 0.8883666274970623,
+      "fx": 0.9154568744662681,
       "fy": 1.0,
       "settings": {
         "Item pickups": {
@@ -6750,37 +6983,6 @@
           "value": "Auto"
         }
       }
-    }
-  },
-  "futureClickGui": {
-    "version": 4,
-    "COMBAT": {
-      "x": 2,
-      "y": 2
-    },
-    "PLAYER": {
-      "x": 104,
-      "y": 2
-    },
-    "MOVEMENT": {
-      "x": 206,
-      "y": 2
-    },
-    "RENDER": {
-      "x": 308,
-      "y": 2
-    },
-    "WORLD": {
-      "x": 410,
-      "y": 2
-    },
-    "MISC": {
-      "x": 512,
-      "y": 2
-    },
-    "search": {
-      "x": 614,
-      "y": 2
     }
   }
 }

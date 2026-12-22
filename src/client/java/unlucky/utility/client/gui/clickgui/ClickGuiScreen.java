@@ -20,6 +20,7 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.UnluckyClientMod;
 import unlucky.utility.client.gui.BlursBackground;
 import unlucky.utility.client.gui.chests.ChestPanel;
+import unlucky.utility.client.gui.seeds.SeedPanel;
 import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.clickgui.component.BindComponent;
 import unlucky.utility.client.module.Category;
@@ -54,14 +55,24 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			searchActive = false;
 			previewActive = false;
 			chestsActive = false;
+			seedsActive = false;
 		}
 	}
 
 	/** Opens the Chests tab. Used by screen tests. */
 	public static void selectChests() {
 		chestsActive = true;
+		seedsActive = false;
 		searchActive = false;
 		previewActive = false;
+	}
+
+	/** Opens the Seed Finder tab. Used by screen tests. */
+	public static void selectSeeds() {
+		seedsActive = true;
+		searchActive = false;
+		previewActive = false;
+		chestsActive = false;
 	}
 
 	/** Opens the Preview tab. Used by screen tests. */
@@ -69,6 +80,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		previewActive = true;
 		searchActive = false;
 		chestsActive = false;
+		seedsActive = false;
 	}
 
 	/** Opens the Preview tab on one of its two scenes. Used by screen tests. */
@@ -91,8 +103,8 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	private static final int COLUMN_W = 186;
 	/** Narrowest window that still fits one full-width column with its padding. */
 	private static final int MIN_W = SIDEBAR + 3 + COLUMN_W + 2 * PAD;
-	/** Shortest window that still shows the whole tab strip (search, categories, preview). */
-	private static final int MIN_H = 10 + TAB_HEIGHT * (3 + Category.values().length) + 4;
+	/** Shortest window that still shows the whole tab strip (search, categories, preview, seeds, chests). */
+	private static final int MIN_H = 10 + TAB_HEIGHT * (4 + Category.values().length) + 4;
 	/** Preview tab: below this content width the model stacks above the boxes instead of beside them. */
 	private static final int PREVIEW_SIDE_W = 2 * COLUMN_W + 3 * PAD;
 	private static final int PREVIEW_STACKED_H = 150;
@@ -110,6 +122,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	private static final int TAB_ICON = 16;
 	private static final Identifier ICON_SEARCH = icon("search");
 	private static final Identifier ICON_PREVIEW = icon("preview");
+	private static final Identifier ICON_SEEDS = icon("seeds");
 	private static final Identifier ICON_CHESTS = icon("chests");
 	private static final Map<Category, Identifier> CATEGORY_ICONS = new EnumMap<>(Map.of(
 			Category.COMBAT, icon("combat"),
@@ -149,6 +162,9 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	/** The Chests tab: ChestManager's records, searched, listed and laid out in 3D. */
 	private static boolean chestsActive;
 	private static final ChestPanel CHEST_PANEL = new ChestPanel(ChestPanel.Style.SKEET);
+	/** The Seed Finder tab: a biome map of any seed. */
+	private static boolean seedsActive;
+	private static final SeedPanel SEED_PANEL = new SeedPanel(SeedPanel.Style.SKEET);
 	private static int previewScroll;
 	private static final RenderPreview LIVE_PREVIEW = new RenderPreview(null, 25.0f);
 	/** The Preview tab's second scene: blocks, for the modules that draw on the world. */
@@ -210,6 +226,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		searchActive = page.equals("Search");
 		previewActive = false;
 		chestsActive = false;
+		seedsActive = false;
 		for (Category category : Category.values()) {
 			if (category.displayName().equals(page)) {
 				activeTab = category;
@@ -221,6 +238,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	protected void init() {
 		TextBox.acceptTyping(this); // SDL only sends typed characters on request
 		CHEST_PANEL.open();
+		SEED_PANEL.open();
 		applyMode();
 		if (zoomMode()) {
 			// the window keeps its shape here, so it is the magnification that has to fit
@@ -324,9 +342,14 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		return windowY + (screenY - windowY) / zoom();
 	}
 
+	/** A sidebar cell's height: full size, or less when the window is too short for the whole strip. */
+	private static int tabHeight() {
+		return Math.min(TAB_HEIGHT, (windowHeight - 14) / (4 + Category.values().length));
+	}
+
 	/** Boxes shown in the current view (a category's, or the search results). */
 	private List<GroupBox> activeBoxes() {
-		if (chestsActive) {
+		if (chestsActive || seedsActive) {
 			return List.of();
 		}
 		if (previewActive) {
@@ -425,46 +448,58 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 		// search cell, then the category cells
 		int tabY = sidebarTop + 6;
-		boolean searchHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT);
+		boolean searchHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, tabHeight());
 		if (searchActive) {
 			drawActiveTab(g, tabY);
 		}
-		drawSearchIcon(g, windowX + 1 + SIDEBAR / 2, tabY + TAB_HEIGHT / 2,
+		drawSearchIcon(g, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2,
 				searchActive ? Theme.text : (searchHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
-		tabY += TAB_HEIGHT;
+		tabY += tabHeight();
 
 		for (Category category : Category.values()) {
-			boolean active = !searchActive && !previewActive && !chestsActive && category == activeTab;
-			boolean hover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT);
+			boolean active = !searchActive && !previewActive && !chestsActive && !seedsActive && category == activeTab;
+			boolean hover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, tabHeight());
 			if (active) {
 				drawActiveTab(g, tabY);
 			}
 			int iconColor = active ? Theme.text : (hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258);
-			drawCategoryIcon(g, category, windowX + 1 + SIDEBAR / 2, tabY + TAB_HEIGHT / 2, iconColor);
+			drawCategoryIcon(g, category, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, iconColor);
 			if (hover) {
 				hoveredDescription = category.displayName();
 			}
-			tabY += TAB_HEIGHT;
+			tabY += tabHeight();
 		}
 
 		// the Preview cell, after the categories
-		boolean previewHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT);
+		boolean previewHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, tabHeight());
 		if (previewActive) {
 			drawActiveTab(g, tabY);
 		}
-		drawIcon(g, ICON_PREVIEW, windowX + 1 + SIDEBAR / 2, tabY + TAB_HEIGHT / 2, TAB_ICON,
+		drawIcon(g, ICON_PREVIEW, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, TAB_ICON,
 				previewActive ? Theme.text : (previewHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
 		if (previewHover) {
 			hoveredDescription = "Preview";
 		}
-		tabY += TAB_HEIGHT;
+		tabY += tabHeight();
+
+		// Seed Finder
+		boolean seedsHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, tabHeight());
+		if (seedsActive) {
+			drawActiveTab(g, tabY);
+		}
+		drawIcon(g, ICON_SEEDS, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, TAB_ICON,
+				seedsActive ? Theme.text : (seedsHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
+		if (seedsHover) {
+			hoveredDescription = "Seed Finder";
+		}
+		tabY += tabHeight();
 
 		// and Chests, last
-		boolean chestsHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT);
+		boolean chestsHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, tabHeight());
 		if (chestsActive) {
 			drawActiveTab(g, tabY);
 		}
-		drawIcon(g, ICON_CHESTS, windowX + 1 + SIDEBAR / 2, tabY + TAB_HEIGHT / 2, TAB_ICON,
+		drawIcon(g, ICON_CHESTS, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, TAB_ICON,
 				chestsActive ? Theme.text : (chestsHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
 		if (chestsHover) {
 			hoveredDescription = "Chests";
@@ -474,16 +509,17 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		// cell, or the current category). Tracked window-relative so dragging the
 		// window doesn't make it lag behind the tabs.
 		int searchCellY = sidebarTop + 6;
-		int activeCellY = chestsActive ? searchCellY + TAB_HEIGHT * (2 + Category.values().length)
-				: previewActive ? searchCellY + TAB_HEIGHT * (1 + Category.values().length)
-				: searchActive ? searchCellY : searchCellY + TAB_HEIGHT * (1 + activeTab.ordinal());
+		int activeCellY = chestsActive ? searchCellY + tabHeight() * (3 + Category.values().length)
+				: seedsActive ? searchCellY + tabHeight() * (2 + Category.values().length)
+				: previewActive ? searchCellY + tabHeight() * (1 + Category.values().length)
+				: searchActive ? searchCellY : searchCellY + tabHeight() * (1 + activeTab.ordinal());
 		float indicatorTarget = activeCellY - windowY;
 		if (Float.isNaN(indicatorRel)) {
 			indicatorRel = indicatorTarget;
 		}
 		indicatorRel += (indicatorTarget - indicatorRel) * 0.3f;
 		int indY = windowY + Math.round(indicatorRel);
-		Render2D.verticalGradient(g, windowX + 1 + SIDEBAR - 2, indY + 8, 2, TAB_HEIGHT - 16,
+		Render2D.verticalGradient(g, windowX + 1 + SIDEBAR - 2, indY + 8, 2, tabHeight() - 16,
 				Theme.flowingAccent(0.0f), Theme.flowingAccent(0.5f));
 
 		// content region
@@ -520,7 +556,11 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 		g.enableScissor(contentX, flowTop, contentX + contentWidth, contentBottom);
 		List<GroupBox> boxes = activeBoxes();
-		if (chestsActive) {
+		if (seedsActive) {
+			SEED_PANEL.render(g, contentX + PAD, contentTop + PAD, contentWidth - 2 * PAD,
+					contentBottom - contentTop - 2 * PAD, mouseX, mouseY, Theme.accent1);
+			contentHeightCache = 0;
+		} else if (chestsActive) {
 			CHEST_PANEL.render(g, contentX + PAD, contentTop + PAD, contentWidth - 2 * PAD,
 					contentBottom - contentTop - 2 * PAD, mouseX, mouseY, Theme.accent1);
 			contentHeightCache = 0;
@@ -631,10 +671,10 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 	/** The selected tab cell: lighter body + skeet hatching + top/bottom border edges. */
 	private void drawActiveTab(GuiGraphicsExtractor g, int tabY) {
-		Render2D.rect(g, windowX + 1, tabY, SIDEBAR + 1, TAB_HEIGHT, Theme.window);
-		g.blitSprite(GuiPipeline.TEXTURED, STRIPES, windowX + 1, tabY, SIDEBAR + 1, TAB_HEIGHT);
+		Render2D.rect(g, windowX + 1, tabY, SIDEBAR + 1, tabHeight(), Theme.window);
+		g.blitSprite(GuiPipeline.TEXTURED, STRIPES, windowX + 1, tabY, SIDEBAR + 1, tabHeight());
 		Render2D.rect(g, windowX + 1, tabY, SIDEBAR + 1, 1, Theme.frameBevel);
-		Render2D.rect(g, windowX + 1, tabY + TAB_HEIGHT - 1, SIDEBAR + 1, 1, Theme.frameBevel);
+		Render2D.rect(g, windowX + 1, tabY + tabHeight() - 1, SIDEBAR + 1, 1, Theme.frameBevel);
 	}
 
 	/**
@@ -754,6 +794,10 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		}
 		// an open dropdown scrolls its own list instead of the panel
 		applyMode();
+		if (seedsActive) {
+			SEED_PANEL.mouseScrolled(toLocalX(mouseX), toLocalY(mouseY), scrollY);
+			return true;
+		}
 		if (chestsActive) {
 			CHEST_PANEL.mouseScrolled(toLocalX(mouseX), toLocalY(mouseY), scrollY);
 			return true;
@@ -810,40 +854,52 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 		// search cell (sidebarTop + 6, matching the render)
 		int tabY = windowY + 4 + 6;
-		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT)) {
+		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, tabHeight())) {
 			searchActive = true;
 			previewActive = false;
 			chestsActive = false;
+			seedsActive = false;
 			SEARCH.selectAll(); // returning to search offers the old query up for replacement
 			return true;
 		}
-		tabY += TAB_HEIGHT;
+		tabY += tabHeight();
 
 		// category cells
 		for (Category category : Category.values()) {
-			if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT)) {
+			if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, tabHeight())) {
 				activeTab = category;
 				searchActive = false;
 				previewActive = false;
 				chestsActive = false;
+				seedsActive = false;
 				return true;
 			}
-			tabY += TAB_HEIGHT;
+			tabY += tabHeight();
 		}
-		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT)) {
+		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, tabHeight())) {
 			previewActive = true;
 			searchActive = false;
 			chestsActive = false;
+			seedsActive = false;
 			return true;
 		}
-		tabY += TAB_HEIGHT;
-		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, TAB_HEIGHT)) {
+		tabY += tabHeight();
+		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, tabHeight())) {
+			selectSeeds();
+			return true;
+		}
+		tabY += tabHeight();
+		if (Render2D.hovered(mx, my, windowX + 1, tabY, SIDEBAR, tabHeight())) {
 			if (!chestsActive) {
 				CHEST_PANEL.open(); // catches up in the background, behind loading dots
 			}
 			chestsActive = true;
+			seedsActive = false;
 			searchActive = false;
 			previewActive = false;
+			return true;
+		}
+		if (seedsActive && SEED_PANEL.mouseClicked(mx, my, event.button())) {
 			return true;
 		}
 		// the Chests tab takes the content area, apart from the empty margin the window drags by
@@ -925,6 +981,9 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			windowY = Math.clamp((int) sy - dragOffsetY, 0, Math.max(height - screenHeight(), 0));
 			return true;
 		}
+		if (SEED_PANEL.mouseDragged(toLocalX(sx), toLocalY(sy))) {
+			return true;
+		}
 		if (CHEST_PANEL.mouseDragged(toLocalX(sx), toLocalY(sy))) {
 			return true;
 		}
@@ -949,6 +1008,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		resizing = false;
 		LIVE_PREVIEW.mouseReleased();
 		BLOCK_SCENE.mouseReleased();
+		SEED_PANEL.mouseReleased();
 		CHEST_PANEL.mouseReleased(toLocalX(event.x()), toLocalY(event.y()));
 		for (GroupBox box : activeBoxes()) {
 			box.mouseReleased();
@@ -980,6 +1040,9 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		if (searchActive && SEARCH.charTyped(event)) {
 			return true;
 		}
+		if (seedsActive && SEED_PANEL.charTyped(event)) {
+			return true;
+		}
 		if (chestsActive && CHEST_PANEL.charTyped(event)) {
 			return true;
 		}
@@ -992,7 +1055,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	 * asks before turning WASD into movement, so typing always wins.
 	 */
 	public boolean isTyping() {
-		if (searchActive || chestsActive || BlockPickerPopup.isOpen() || MobPickerPopup.isOpen() || ItemPickerPopup.isOpen()
+		if (searchActive || chestsActive || seedsActive || BlockPickerPopup.isOpen() || MobPickerPopup.isOpen() || ItemPickerPopup.isOpen()
 				|| BrewQueuePopup.isOpen() || PatternPopup.isOpen() || AreaPopup.isOpen()) {
 			return true;
 		}
@@ -1058,6 +1121,9 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 				return true;
 			}
 		}
+		if (seedsActive && SEED_PANEL.keyPressed(event)) {
+			return true;
+		}
 		// Esc on the Chests tab puts the picked chest down and clears its search before it closes
 		if (chestsActive && CHEST_PANEL.keyPressed(event)) {
 			return true;
@@ -1066,6 +1132,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			searchActive = true;
 			previewActive = false;
 			chestsActive = false;
+			seedsActive = false;
 			SEARCH.selectAll();
 			return true;
 		}

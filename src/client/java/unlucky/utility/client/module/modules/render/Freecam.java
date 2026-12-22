@@ -32,7 +32,10 @@ public class Freecam extends Module {
 
 	@Override
 	protected void onEnable() {
-		position = mc().gameRenderer.mainCamera().position();
+		// Null while the config is applied during startup; onTick switches us off there anyway.
+		if (mc().gameRenderer != null) {
+			position = mc().gameRenderer.mainCamera().position();
+		}
 		if (mc().player != null) {
 			yaw = mc().player.getYRot();
 			pitch = mc().player.getXRot();

@@ -167,7 +167,7 @@ public class Line extends Module {
 	@Override
 	protected void onEnable() {
 		clear();
-		if (mc().options.autoJump().get()) {
+		if (mc().options != null && mc().options.autoJump().get()) {
 			ChatUtil.info("§eLine: turn off Auto-Jump in Controls — predicted paths do not include it.");
 		}
 	}

@@ -7,7 +7,11 @@
 	"license": "CC0-1.0",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": [
+			"unlucky.utility.test.ConfigTest"
+		],
 		"fabric-client-gametest": [
+			"unlucky.utility.test.ConfigTest",
 			"unlucky.utility.test.ScreenSmokeTest",
 			"unlucky.utility.test.ModuleSmokeTest",
 			"unlucky.utility.test.InputTest"
@@ -15,7 +19,7 @@
 	},
 	"depends": {
 		"fabricloader": ">=0.19.5",
-		"minecraft": "~26.3",
+		"minecraft": "~26.4",
 		"unlucky": "*"
 	}
 }

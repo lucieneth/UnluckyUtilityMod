@@ -16,6 +16,7 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.UnluckyClientMod;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiScreen;
 import unlucky.utility.client.gui.hud.HudWidget;
+import unlucky.utility.client.gui.seeds.SeedPanel;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.settings.ActionSetting;
 import unlucky.utility.client.settings.BlockListSetting;
@@ -51,7 +52,10 @@ public final class ConfigManager {
 	public void save() {
 		try {
 			Files.createDirectories(file().getParent());
-			Files.writeString(file(), GSON.toJson(toJson()));
+			JsonObject root = toJson();
+			// Not part of toJson(): profiles get shared, and a seed gives away the world.
+			root.addProperty("seedFinderSeed", SeedPanel.savedSeed());
+			Files.writeString(file(), GSON.toJson(root));
 		} catch (IOException e) {
 			UnluckyClientMod.LOGGER.error("Failed to save config", e);
 		}
@@ -126,9 +130,19 @@ public final class ConfigManager {
 			return;
 		}
 		try {
-			apply(JsonParser.parseString(Files.readString(file())).getAsJsonObject());
+			JsonObject root = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
+			apply(root);
+			if (root.has("seedFinderSeed")) {
+				SeedPanel.restoreSeed(root.get("seedFinderSeed").getAsString());
+			}
 		} catch (Exception e) {
 			UnluckyClientMod.LOGGER.error("Failed to load config", e);
+			// The shutdown save replaces config.json with whatever did load, so keep the original.
+			try {
+				Files.copy(file(), file().resolveSibling("config.failed-" + System.currentTimeMillis() + ".json"));
+			} catch (IOException copyError) {
+				UnluckyClientMod.LOGGER.error("Failed to back up the config that did not load", copyError);
+			}
 		}
 	}
 
@@ -288,7 +302,13 @@ public final class ConfigManager {
 				// before a module opted out still carry the key, and Panic must not come back
 				// spent from one of them.
 				if (module.persistsEnabled() && moduleJson.has("enabled")) {
-					module.setEnabledSilently(moduleJson.get("enabled").getAsBoolean());
+					// One module failing to start must not cost every module after it, and the
+					// HUD, their settings: the shutdown save would write the defaults back.
+					try {
+						module.setEnabledSilently(moduleJson.get("enabled").getAsBoolean());
+					} catch (RuntimeException e) {
+						UnluckyClientMod.LOGGER.error("Failed to restore module {}", module.getName(), e);
+					}
 				}
 			}
 		}

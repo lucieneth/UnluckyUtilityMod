@@ -158,6 +158,9 @@ public class InputTest implements FabricClientGameTest {
 			search.addProperty("x", screen.width);
 			search.addProperty("y", screen.height);
 			layout.add("search", search);
+			// folded into the bottom right corner; it is drawn over the columns
+			layout.add("seeds", search.deepCopy());
+			layout.addProperty("seedsWide", false);
 			FutureClickGuiScreen.loadPositions(layout);
 		});
 		context.waitTicks(2);
