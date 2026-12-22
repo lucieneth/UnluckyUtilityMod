@@ -7,6 +7,9 @@ import java.util.Locale;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.modules.render.RainbowEnchant;
@@ -61,7 +64,7 @@ public final class RainbowEnchantTest implements ModuleTest {
 			rainbow.opacity.set(100.0);
 			rainbow.hideGlint.set(false);
 		});
-		context.waitTicks(5);
+		context.waitTicks(10); // a new item squashes and stretches in its slot for five ticks
 		try {
 			double[][] vanilla = hotbarSwords(context, "rainbow_vanilla");
 			context.runOnClient(mc -> {
@@ -111,13 +114,16 @@ public final class RainbowEnchantTest implements ModuleTest {
 	}
 
 	/**
-	 * Mean RGB over the item square of hotbar slots 0 and 1, from a screenshot of the next frame.
+	 * Mean RGB over the sword itself in hotbar slots 0 and 1, from a screenshot of the next frame.
+	 * Only pixels the sword's texture covers count: the hotbar is translucent, so the rest of the
+	 * square is the world behind it, which differs from slot to slot.
 	 * Same geometry as {@code Hud.extractItemHotbar}: slot {@code i} at centre - 90 + 20i + 2,
 	 * 19 up from the bottom, sixteen GUI pixels square.
 	 */
 	private static double[][] hotbarSwords(ClientGameTestContext context, String name) {
 		java.nio.file.Path shot = context.takeScreenshot(name);
 		int scale = context.computeOnClient(mc -> mc.getWindow().getGuiScale());
+		boolean[][] sword = context.computeOnClient(mc -> swordPixels());
 		try (java.io.InputStream in = java.nio.file.Files.newInputStream(shot);
 				com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
 			int guiWidth = image.getWidth() / scale;
@@ -129,6 +135,9 @@ public final class RainbowEnchantTest implements ModuleTest {
 				int count = 0;
 				for (int y = y0; y < y0 + 16 * scale; y++) {
 					for (int x = x0; x < x0 + 16 * scale; x++) {
+						if (!sword[(y - y0) / scale][(x - x0) / scale]) {
+							continue;
+						}
 						int argb = image.getPixel(x, y);
 						means[slot][0] += argb >> 16 & 0xFF;
 						means[slot][1] += argb >> 8 & 0xFF;
@@ -143,6 +152,23 @@ public final class RainbowEnchantTest implements ModuleTest {
 			return means;
 		} catch (java.io.IOException e) {
 			throw new AssertionError("could not read the screenshot " + shot, e);
+		}
+	}
+
+	/** Which of the item square's 16×16 GUI pixels the diamond sword covers, as [y][x]. */
+	private static boolean[][] swordPixels() {
+		Identifier id = Identifier.withDefaultNamespace("textures/item/diamond_sword.png");
+		try (java.io.InputStream in = Minecraft.getInstance().getResourceManager().getResourceOrThrow(id).open();
+				com.mojang.blaze3d.platform.NativeImage texture = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+			boolean[][] covered = new boolean[16][16];
+			for (int y = 0; y < 16; y++) {
+				for (int x = 0; x < 16; x++) {
+					covered[y][x] = texture.getPixel(x, y) >>> 24 == 0xFF;
+				}
+			}
+			return covered;
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException("could not read " + id, e);
 		}
 	}
 
