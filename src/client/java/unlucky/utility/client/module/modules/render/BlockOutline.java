@@ -39,6 +39,9 @@ import unlucky.utility.client.util.Render3D;
  * and gizmos are re-emitted per tick. That is up to one tick of lag on a box that snaps to whole
  * blocks anyway, and it is the honest cost of asking for something the vanilla pass does not do.
  *
+ * <p><b>The placement ghost is separate from both.</b> It is a block model rather than an outline,
+ * so {@code PlacementGhost} submits it per frame whichever path the outline itself takes.
+ *
  * <p><b>Show fluids never changes what you are pointing at.</b> It runs its own clip and draws the
  * result; {@code hitResult} stays exactly as vanilla computed it, because that value decides what
  * right-clicking does and a render module has no business editing it.
@@ -76,6 +79,11 @@ public class BlockOutline extends Module {
 			"Fade the outline out toward the edge of your reach", true));
 	public final BooleanSetting faceMarker = add(new BooleanSetting("Placement face marker",
 			"Highlight the exact face a block would be placed against", false));
+	public final BooleanSetting placementGhost = add(new BooleanSetting("Placement ghost",
+			"While holding a block, show it see-through where it would be placed, rotated the way "
+					+ "it would land", false));
+	public final NumberSetting ghostOpacity = add(new NumberSetting("Ghost opacity",
+			"How solid the placement ghost looks, in percent", 60, 20, 100, 5), placementGhost::get);
 
 	public BlockOutline() {
 		super("BlockOutline", "Restyles the selected-block outline", Category.RENDER,

@@ -1,10 +1,14 @@
 package unlucky.utility.client.mixin;
 
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,76 +17,100 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.misc.AutoReconnect;
 
 /**
- * AutoReconnect's countdown and its two buttons, on the screen you land on when a server
- * drops you.
+ * AutoReconnect's buttons, on the screen you land on when a server drops you: reconnect (with
+ * the countdown on it), the module's own on/off switch, and cancel.
  *
- * <p>The screen is the right place for both halves. It is where the disconnect <em>reason</em>
- * first exists in a form we can read, so the classification happens here rather than being
- * reconstructed later; and it is the only moment the player is looking at the decision, so
- * "go now" and "don't" belong here rather than in a chat message they would have to catch.
+ * <p>This is where the disconnect <em>reason</em> first exists in a form we can read, so the
+ * classification happens here too. The buttons show while the module is off as well: this
+ * screen is where you find out you wanted it.
  *
- * <p>Extending {@link Screen} is what lets the mixin call the protected
- * {@code addRenderableWidget} and read {@code width}/{@code height} — the standard shape for
- * adding widgets to a vanilla screen. The buttons go at fixed coordinates under the vanilla
- * layout rather than into its {@code LinearLayout}, so a future change to that layout cannot
- * throw here.
+ * <p>They join vanilla's own layout just before it is arranged, so they sit under "Back to
+ * Server List" and follow it when the window is resized.
  */
 @Mixin(DisconnectedScreen.class)
 public abstract class DisconnectedScreenMixin extends Screen {
-	private static final int BUTTON_WIDTH = 100;
-	private static final int BUTTON_HEIGHT = 20;
-	private static final int GAP = 4;
-	/** Distance from the bottom of the screen, clear of vanilla's own buttons. */
-	private static final int BOTTOM_MARGIN = 30;
+	/** The width of vanilla's own button, which the second row adds up to. */
+	@Unique
+	private static final int unlucky$WIDTH = 200;
+	@Unique
+	private static final int unlucky$TOGGLE_WIDTH = 126;
+	@Unique
+	private static final int unlucky$GAP = 4;
 
-	/**
-	 * Whether this screen has already had its disconnect classified.
-	 *
-	 * <p>{@code init()} runs again on every window resize, and classification is destructive —
-	 * it consumes the "a module asked for this" flag. Re-running it would turn a suppressed
-	 * AutoLog logout into an ordinary kick, and reconnect you into the fight you just left,
-	 * because you happened to resize the window while the countdown was up.
-	 */
+	@Shadow
+	@Final
+	private DisconnectionDetails details;
+	@Shadow
+	@Final
+	private LinearLayout layout;
+
+	/** Classification consumes the "a module asked for this" mark, so it must run only once. */
 	@Unique
 	private boolean unlucky$classified;
+	@Unique
+	private Button unlucky$reconnect;
+	@Unique
+	private Button unlucky$toggle;
+	@Unique
+	private Button unlucky$cancel;
 
 	protected DisconnectedScreenMixin(Component title) {
 		super(title);
 	}
 
-	@Inject(method = "init", at = @At("TAIL"))
+	@Inject(method = "init", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/layouts/LinearLayout;arrangeElements()V"))
 	private void unlucky$autoReconnect(CallbackInfo ci) {
 		AutoReconnect module = UnluckyClient.INSTANCE.modules.get(AutoReconnect.class);
 		if (!unlucky$classified) {
 			unlucky$classified = true;
-			// The reason lives in the screen's title, which is the message the server sent.
-			module.onDisconnected(this.title);
+			module.onDisconnected(details.reason());
 		}
-		if (!module.isEnabled() || !module.showCountdown.get() || !module.hasTarget()) {
+		if (!module.showCountdown.get() || !module.hasTarget()) {
 			return;
 		}
 
-		int y = this.height - BOTTOM_MARGIN;
-		int left = this.width / 2 - BUTTON_WIDTH - GAP / 2;
-		Button reconnect = Button
-				.builder(unlucky$label(module), button -> module.reconnect())
-				.bounds(left, y, BUTTON_WIDTH, BUTTON_HEIGHT)
-				.build();
-		addRenderableWidget(reconnect);
-		module.setCountdownButton(reconnect);
-
-		addRenderableWidget(Button
+		unlucky$reconnect = layout.addChild(Button
+				.builder(Component.empty(), button -> module.reconnect())
+				.width(unlucky$WIDTH)
+				.build());
+		LinearLayout row = layout.addChild(LinearLayout.horizontal().spacing(unlucky$GAP));
+		unlucky$toggle = row.addChild(Button
+				.builder(Component.empty(), button -> {
+					module.toggle();
+					UnluckyClient.INSTANCE.config.save();
+					if (module.isEnabled()) {
+						module.schedule();
+					}
+					unlucky$refresh(module);
+				})
+				.width(unlucky$TOGGLE_WIDTH)
+				.build());
+		unlucky$cancel = row.addChild(Button
 				.builder(Component.literal("Cancel"), button -> {
 					module.cancel();
-					reconnect.setMessage(Component.literal("Reconnect now"));
+					unlucky$refresh(module);
 				})
-				.bounds(this.width / 2 + GAP / 2, y, BUTTON_WIDTH, BUTTON_HEIGHT)
+				.width(unlucky$WIDTH - unlucky$TOGGLE_WIDTH - unlucky$GAP)
 				.build());
+		unlucky$refresh(module);
 	}
 
-	private static Component unlucky$label(AutoReconnect module) {
-		return Component.literal(module.isScheduled()
+	@Override
+	public void tick() {
+		super.tick();
+		if (unlucky$reconnect != null) {
+			unlucky$refresh(UnluckyClient.INSTANCE.modules.get(AutoReconnect.class));
+		}
+	}
+
+	@Unique
+	private void unlucky$refresh(AutoReconnect module) {
+		unlucky$reconnect.setMessage(Component.literal(module.isScheduled()
 				? "Reconnecting in " + module.secondsLeft() + "s"
-				: "Reconnect now");
+				: "Reconnect now"));
+		unlucky$toggle.setMessage(Component.literal(
+				"AutoReconnect: " + (module.isEnabled() ? "ON" : "OFF")));
+		unlucky$cancel.active = module.isScheduled();
 	}
 }

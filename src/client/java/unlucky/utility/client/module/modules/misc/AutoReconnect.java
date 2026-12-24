@@ -3,7 +3,6 @@ package unlucky.utility.client.module.modules.misc;
 import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -13,8 +12,10 @@ import net.minecraft.network.chat.Component;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.ServerVisibility;
+import unlucky.utility.client.settings.ActionSetting;
 import unlucky.utility.client.settings.BooleanSetting;
 import unlucky.utility.client.settings.NumberSetting;
+import unlucky.utility.client.util.ChatUtil;
 
 /**
  * Puts you back on the server you fell off.
@@ -35,6 +36,8 @@ import unlucky.utility.client.settings.NumberSetting;
 public class AutoReconnect extends Module {
 	private static final int TICKS_PER_SECOND = 20;
 
+	public final ActionSetting reconnectNow = add(new ActionSetting("Reconnect now",
+			"Leave and rejoin the current server, or go back to the last one", this::relog));
 	public final NumberSetting delay = add(new NumberSetting("Delay",
 			"Seconds to wait before reconnecting", 3.5, 0.0, 60.0, 0.5));
 	public final NumberSetting maxAttempts = add(new NumberSetting("Max attempts",
@@ -54,14 +57,15 @@ public class AutoReconnect extends Module {
 			"Reconnect when the message looks like a ban, whitelist or authentication failure",
 			false));
 	public final BooleanSetting showCountdown = add(new BooleanSetting("Show countdown",
-			"Put the countdown and its buttons on the disconnect screen", true));
+			"Put the reconnect buttons on the disconnect screen, even while this module is off",
+			true));
 
 	/** How the last disconnect came about. Set at the moment it happens, never inferred later. */
 	public enum Cause {
 		KICK, TIMEOUT, MANUAL, DELIBERATE, AUTH
 	}
 
-	/** The last server we were actually connected to, remembered while we still can be asked. */
+	/** The server last connected to, or attempted. Recorded whether or not the module is on. */
 	private static ServerData lastServer;
 	/** Set by a module that is about to disconnect on purpose — see {@link #markDeliberate}. */
 	private static String deliberateBy;
@@ -74,7 +78,6 @@ public class AutoReconnect extends Module {
 	private Boolean reconnectDeliberate;
 	private int ticksLeft = -1;
 	private int attempts;
-	private Button countdownButton;
 
 	public AutoReconnect() {
 		super("AutoReconnect", "Puts you back on the server you fell off", Category.MISC,
@@ -104,6 +107,32 @@ public class AutoReconnect extends Module {
 		localDisconnect = true;
 	}
 
+	/**
+	 * Called from {@code ConnectScreenMixin} as a connection starts: remembers where to, and
+	 * drops the marks left by the previous session. Leaving by hand usually shows no
+	 * disconnect screen, so nothing else would consume them, and the next kick would be read
+	 * as a manual disconnect.
+	 */
+	public static void onConnecting(ServerData server) {
+		lastServer = server;
+		clearMarks();
+	}
+
+	/** Called on joining any world. Singleplayer and Realms cannot be rejoined by address. */
+	public static void onJoin() {
+		ServerData server = mc().getCurrentServer();
+		if (server == null || server.isRealm()) {
+			lastServer = null;
+		}
+		clearMarks();
+	}
+
+	private static void clearMarks() {
+		deliberateBy = null;
+		deliberateReconnect = null;
+		localDisconnect = false;
+	}
+
 	@Override
 	protected void onDisable() {
 		cancel();
@@ -113,7 +142,6 @@ public class AutoReconnect extends Module {
 	public void cancel() {
 		ticksLeft = -1;
 		attempts = 0;
-		countdownButton = null;
 	}
 
 	public boolean isScheduled() {
@@ -129,10 +157,7 @@ public class AutoReconnect extends Module {
 	public void onTick() {
 		Minecraft mc = mc();
 
-		// Remember the server while we are on it. getCurrentServer() is null by the time the
-		// disconnect screen is up, so this cannot be left until it is needed.
 		if (mc.getConnection() != null && mc.getCurrentServer() != null) {
-			lastServer = mc.getCurrentServer();
 			cancel();
 			return;
 		}
@@ -152,10 +177,6 @@ public class AutoReconnect extends Module {
 		if (--ticksLeft <= 0) {
 			ticksLeft = -1;
 			reconnect();
-			return;
-		}
-		if (countdownButton != null) {
-			countdownButton.setMessage(Component.literal("Reconnecting in " + secondsLeft() + "s"));
 		}
 	}
 
@@ -166,9 +187,7 @@ public class AutoReconnect extends Module {
 	public void onDisconnected(Component reason) {
 		cause = classify(reason);
 		reconnectDeliberate = deliberateReconnect;
-		deliberateBy = null;
-		deliberateReconnect = null;
-		localDisconnect = false;
+		clearMarks();
 
 		if (!isEnabled() || lastServer == null || !allowed(cause)) {
 			ticksLeft = -1;
@@ -178,6 +197,11 @@ public class AutoReconnect extends Module {
 			ticksLeft = -1;
 			return;
 		}
+		schedule();
+	}
+
+	/** Starts the countdown, whatever the cause was. */
+	public void schedule() {
 		double seconds = delay.get() + backoff.get() * attempts;
 		ticksLeft = Math.max(1, (int) Math.round(seconds * TICKS_PER_SECOND));
 	}
@@ -215,9 +239,16 @@ public class AutoReconnect extends Module {
 		return Cause.KICK;
 	}
 
-	/** Registers the disconnect screen's countdown button so the label can be kept live. */
-	public void setCountdownButton(Button button) {
-		this.countdownButton = button;
+	/** The ClickGUI button: unlike the disconnect screen's, it can be pressed while connected. */
+	private void relog() {
+		if (lastServer == null) {
+			ChatUtil.info("AutoReconnect: no server to reconnect to");
+			return;
+		}
+		if (mc().level != null) {
+			mc().disconnectFromWorld(Component.literal("[Unlucky] Reconnecting"));
+		}
+		reconnect();
 	}
 
 	/** Goes now, whatever the countdown says. Also the "Reconnect now" button's action. */
@@ -228,7 +259,6 @@ public class AutoReconnect extends Module {
 		}
 		attempts++;
 		ticksLeft = -1;
-		countdownButton = null;
 		ConnectScreen.startConnecting(new TitleScreen(), mc,
 				ServerAddress.parseString(lastServer.ip), lastServer, false, null);
 	}

@@ -1,6 +1,7 @@
 package unlucky.utility.client.module.modules.render;
 
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
@@ -16,8 +17,8 @@ import unlucky.utility.client.util.skinlayers.SkinLayerMeshes;
  * {@code SkinLayerMeshes}, and drawn by {@code SkinLayer3DFeature} (added to
  * the avatar renderer, with {@code PlayerModelMixin} hiding the flat overlay).
  *
- * <p>Third-person / other players only for now — first-person hands ride a
- * separate renderer and are a follow-up. Beyond the render distance the
+ * <p>The first-person hand has no render state or layers, so {@code AvatarRendererMixin}
+ * swaps its sleeve separately. Beyond the render distance the
  * vanilla flat layer shows instead (their LOD trick), so crowds stay cheap.
  */
 public class SkinLayers3D extends Module {
@@ -39,6 +40,11 @@ public class SkinLayers3D extends Module {
 		}
 		double lod = renderDistance.get();
 		return state.distanceToCameraSq <= lod * lod;
+	}
+
+	/** Whether the first-person hand gets a 3D sleeve for this skin. */
+	public boolean replacesHand(Identifier texture, boolean slim) {
+		return isEnabled() && arms.get() && SkinLayerMeshes.get(texture, slim).usable();
 	}
 
 	public boolean isSlim(AvatarRenderState state) {

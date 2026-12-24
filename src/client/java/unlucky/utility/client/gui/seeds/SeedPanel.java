@@ -1,18 +1,24 @@
 package unlucky.utility.client.gui.seeds;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.storage.LevelResource;
 import unlucky.utility.client.gui.seeds.SeedWorld.Dimension;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
@@ -65,6 +71,10 @@ public final class SeedPanel {
 	static final SeedMap MAP = new SeedMap();
 	private static final TextBox SEED = new TextBox();
 	private static final TextBox SEARCH = new TextBox();
+	/** The seed typed in each world, by {@link #currentWorld()}. */
+	private static final Map<String, String> SEEDS = new LinkedHashMap<>();
+	/** The world the seed field belongs to; null until the panel first comes up in one. */
+	private static String world;
 	private static String seedText = "";
 	private static long seedChangedAt;
 	private static boolean seedSettled = true;
@@ -91,6 +101,7 @@ public final class SeedPanel {
 
 	/** Called when the panel comes up: the first time, the map starts at the player. */
 	public void open() {
+		followWorld();
 		if (!centered && Minecraft.getInstance().player != null) {
 			centered = true;
 			centerOnPlayer();
@@ -172,6 +183,7 @@ public final class SeedPanel {
 
 	public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
 		layout(x, y, w, h);
+		followWorld();
 		settleSeed(false);
 		if (MAP.poll()) {
 			MAP.center(MAP.result().x(), MAP.result().z());
@@ -421,6 +433,66 @@ public final class SeedPanel {
 
 	public static void restoreSeed(String seed) {
 		SEED.setText(seed);
+	}
+
+	/** Every world's seed, kept in {@code config.json} beside the one on show. */
+	public static JsonObject savedSeeds() {
+		rememberSeed();
+		JsonObject json = new JsonObject();
+		SEEDS.forEach(json::addProperty);
+		return json;
+	}
+
+	public static void restoreSeeds(JsonObject json) {
+		SEEDS.clear();
+		for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+			SEEDS.put(entry.getKey(), entry.getValue().getAsString());
+		}
+	}
+
+	/** The server's address or the save's folder (names repeat, folders do not); null in neither. */
+	private static String currentWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) {
+			return null;
+		}
+		var local = mc.getSingleplayerServer();
+		if (local != null) {
+			return "sp:" + local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
+		}
+		ServerData server = mc.getCurrentServer();
+		return server == null ? null : "mp:" + server.ip.trim().toLowerCase(Locale.ROOT);
+	}
+
+	private static void rememberSeed() {
+		if (world == null) {
+			return;
+		}
+		if (SEED.text().isBlank()) {
+			SEEDS.remove(world);
+		} else {
+			SEEDS.put(world, SEED.text());
+		}
+	}
+
+	/** Swaps in the seed of the world the player is in now, and starts its map at the player. */
+	private static void followWorld() {
+		String now = currentWorld();
+		if (now == null || now.equals(world)) {
+			return;
+		}
+		// A seed from before worlds were told apart goes to the first one opened
+		boolean unclaimed = world == null && SEEDS.isEmpty();
+		rememberSeed();
+		world = now;
+		if (!unclaimed) {
+			SEED.setText(SEEDS.getOrDefault(now, ""));
+		}
+		settleSeed(true);
+		if (Minecraft.getInstance().player != null) {
+			centered = true;
+			centerOnPlayer();
+		}
 	}
 
 	/** Hands the typed seed to the map once typing pauses, read the way world creation reads it. */

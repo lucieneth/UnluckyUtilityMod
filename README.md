@@ -238,7 +238,7 @@ Click a category to see everything in it. Every module is listed.
 | AntiInvis | Shows invisible entities as translucent |
 | AutoDrawDistance | Holds an FPS target by adjusting render distance |
 | BetterTab | A tab list that scales and tells you who is who |
-| BlockOutline | Restyles the selected-block outline |
+| BlockOutline | Restyles the selected-block outline; optional ghost of the held block where it would be placed |
 | Breadcrumbs | Draws a trail behind you |
 | BreakIndicators | Shows block-break progress for you and other players |
 | CameraTweaks | Third-person distance, wall clipping and scroll to zoom |

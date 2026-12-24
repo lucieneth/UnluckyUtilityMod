@@ -26,6 +26,8 @@ public class UnluckyClientMod implements ClientModInitializer {
 		// claimed by the last connection would cost the first position on this one.
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				unlucky.utility.client.util.MovePacketLimiter.reset());
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				unlucky.utility.client.module.modules.misc.AutoReconnect.onJoin());
 		// 26.4's HudElement takes only the extractor; the frame's DeltaTracker rides on it.
 		HudElementRegistry.addLast(id("hud"), graphics ->
 				UnluckyClient.INSTANCE.renderHud(graphics, graphics.deltaTracker().getGameTimeDeltaPartialTick(true)));

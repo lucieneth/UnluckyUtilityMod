@@ -55,6 +55,7 @@ public final class ConfigManager {
 			JsonObject root = toJson();
 			// Not part of toJson(): profiles get shared, and a seed gives away the world.
 			root.addProperty("seedFinderSeed", SeedPanel.savedSeed());
+			root.add("seedFinderSeeds", SeedPanel.savedSeeds());
 			Files.writeString(file(), GSON.toJson(root));
 		} catch (IOException e) {
 			UnluckyClientMod.LOGGER.error("Failed to save config", e);
@@ -134,6 +135,9 @@ public final class ConfigManager {
 			apply(root);
 			if (root.has("seedFinderSeed")) {
 				SeedPanel.restoreSeed(root.get("seedFinderSeed").getAsString());
+			}
+			if (root.has("seedFinderSeeds")) {
+				SeedPanel.restoreSeeds(root.getAsJsonObject("seedFinderSeeds"));
 			}
 		} catch (Exception e) {
 			UnluckyClientMod.LOGGER.error("Failed to load config", e);

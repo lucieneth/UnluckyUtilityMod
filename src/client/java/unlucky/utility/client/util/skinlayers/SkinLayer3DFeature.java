@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.render.SkinLayers3D;
 import unlucky.utility.client.util.ChamsRenderState;
@@ -91,7 +92,18 @@ public class SkinLayer3DFeature extends RenderLayer<AvatarRenderState, PlayerMod
 		}
 	}
 
-	private void part(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light,
+	/**
+	 * The voxel sleeve on the first-person hand, which vanilla draws without a render state or
+	 * layers. {@code arm} must already be in its hand pose.
+	 */
+	public static void submitSleeve(PoseStack poseStack, SubmitNodeCollector collector, int light,
+			Identifier texture, ModelPart arm, boolean left, boolean slim) {
+		PartMeshes meshes = SkinLayerMeshes.get(texture, slim);
+		part(poseStack, collector, RenderTypes.entityTranslucent(texture), light, OverlayTexture.NO_OVERLAY, arm,
+				left ? meshes.leftArm() : meshes.rightArm(), left ? Offset.LEFT_ARM : Offset.RIGHT_ARM, slim);
+	}
+
+	private static void part(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light,
 			int overlay, ModelPart base, VoxelMesh mesh, Offset offset, boolean slim) {
 		if (mesh.isEmpty()) {
 			return;

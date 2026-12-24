@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Avatar;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -26,6 +27,7 @@ import unlucky.utility.client.module.modules.render.ElytraPhysics;
 import unlucky.utility.client.module.modules.render.Freecam;
 import unlucky.utility.client.module.modules.render.HideArmor;
 import unlucky.utility.client.module.modules.render.PopChams;
+import unlucky.utility.client.module.modules.render.SkinLayers3D;
 import unlucky.utility.client.util.ArmorFadeRenderState;
 import unlucky.utility.client.util.ChamsRenderState;
 import unlucky.utility.client.util.ChamsRenderType;
@@ -49,9 +51,13 @@ import unlucky.utility.client.util.skinlayers.SkinLayer3DFeature;
  */
 @Mixin(AvatarRenderer.class)
 public class AvatarRendererMixin {
+	@Unique
+	private boolean unlucky$slim;
+
 	/** Attach the 3D skin layer renderer once, when the avatar renderer is built. */
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void unlucky$addSkinLayer(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
+		unlucky$slim = slim;
 		@SuppressWarnings("unchecked")
 		RenderLayerParent<AvatarRenderState, PlayerModel> parent =
 				(RenderLayerParent<AvatarRenderState, PlayerModel>) (Object) this;
@@ -115,6 +121,25 @@ public class AvatarRendererMixin {
 		// the uuid is only reachable here — carry the (already faded) pop tint to submit
 		((ChamsRenderState) state).unlucky$setPopColor(
 				UnluckyClient.INSTANCE.modules.get(PopChams.class).tintFor(avatar.getUUID()));
+	}
+
+	/**
+	 * 3DSkinLayers on the first-person hand: the flat sleeve goes, the voxel one is submitted.
+	 * Injected once vanilla has posed the arm and set the sleeves' visibility, which it does again
+	 * for every hand. Stands down for Chams like the third-person layer.
+	 */
+	@Inject(method = "submitHand", at = @At(value = "INVOKE", target =
+			"Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModelPart(Lnet/minecraft/client/model/geom/ModelPart;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IILnet/minecraft/client/renderer/texture/UvMapping;)V"))
+	private void unlucky$skinLayerHand(PoseStack poseStack, SubmitNodeCollector collector, int light,
+			Identifier texture, ModelPart part, boolean sleeve, CallbackInfo ci) {
+		if (!sleeve || UnluckyClient.INSTANCE.modules.get(Chams.class).handArgb() != 0
+				|| !UnluckyClient.INSTANCE.modules.get(SkinLayers3D.class).replacesHand(texture, unlucky$slim)) {
+			return;
+		}
+		PlayerModel model = (PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
+		boolean left = part == model.leftArm;
+		(left ? model.leftSleeve : model.rightSleeve).visible = false;
+		SkinLayer3DFeature.submitSleeve(poseStack, collector, light, texture, part, left, unlucky$slim);
 	}
 
 	/**

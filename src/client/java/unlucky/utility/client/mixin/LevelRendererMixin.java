@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.render.BlockOutline;
+import unlucky.utility.client.util.PlacementGhost;
 import unlucky.utility.client.util.StorageEspRenderer;
 
 /**
@@ -28,6 +29,7 @@ public class LevelRendererMixin {
 	private void unlucky$submitStorageEsp(PoseStack poseStack, LevelRenderState renderState,
 			SubmitNodeCollector collector, CallbackInfo ci) {
 		StorageEspRenderer.submit(poseStack, collector);
+		PlacementGhost.submit(poseStack, collector);
 	}
 
 	/**
