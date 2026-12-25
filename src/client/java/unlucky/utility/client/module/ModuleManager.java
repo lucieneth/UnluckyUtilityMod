@@ -216,6 +216,7 @@ import unlucky.utility.client.module.modules.world.ChatSigns;
 import unlucky.utility.client.module.modules.world.WaxAura;
 import unlucky.utility.client.module.modules.world.VillagerRoller;
 import unlucky.utility.client.util.PerfDebug;
+import unlucky.utility.client.util.PerformanceMonitor;
 import unlucky.utility.client.util.Keys;
 
 public final class ModuleManager {
@@ -482,10 +483,12 @@ public final class ModuleManager {
 	}
 
 	public void tick() {
+		boolean measuring = PerformanceMonitor.active();
 		for (Module module : modules) {
 			if (module.isEnabled()) {
-				long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
+				long start = PerfDebug.ENABLED || measuring ? PerfDebug.begin() : 0L;
 				module.onTick();
+				if (measuring) PerformanceMonitor.tick(module.getName(), System.nanoTime() - start);
 				if (PerfDebug.ENABLED) {
 					PerfDebug.end("tick." + module.getName(), start);
 				}

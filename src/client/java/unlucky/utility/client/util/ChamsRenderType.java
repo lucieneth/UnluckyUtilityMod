@@ -117,7 +117,7 @@ public final class ChamsRenderType {
 	 * {@link RenderSetup#nonOitBuilder}, so with OIT on they still draw in the plain
 	 * translucent path, as before.
 	 */
-	private static RenderPipeline.Builder baseBuilder(String location, Optional<DepthStencilState> depth) {
+	static RenderPipeline.Builder baseBuilder(String location, Optional<DepthStencilState> depth) {
 		return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
 				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
 				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)

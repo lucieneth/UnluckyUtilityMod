@@ -58,8 +58,8 @@ public final class SeedFinderCheck {
 			style(context, "Future");
 			context.setScreen(() -> ClickGuiScreen.create(null));
 			context.waitTicks(10);
-			JsonObject at = context.computeOnClient(mc -> FutureClickGuiScreen.positionsJson().getAsJsonObject("seeds"));
-			click(context, at.get("x").getAsInt() + 20, at.get("y").getAsInt() + 22);
+			var at = context.computeOnClient(mc -> ((FutureClickGuiScreen) mc.gui.screen()).seedPanelBounds());
+			click(context, at.left() + 20, at.top() + 22);
 			if (!context.computeOnClient(mc -> mc.gui.screen() instanceof FutureClickGuiScreen gui && gui.isTyping())) {
 				throw new AssertionError("Clicking the seed field in the Future GUI did not focus it");
 			}

@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.mojang.blaze3d.platform.InputConstants;
 import unlucky.utility.client.config.ConfigManager;
+import unlucky.utility.client.gui.clickgui.QuickAccess;
 import unlucky.utility.client.gui.clickgui.ClickGuiScreen;
 import unlucky.utility.client.gui.hud.HudEditorScreen;
 import unlucky.utility.client.gui.hud.HudManager;
@@ -11,6 +12,7 @@ import unlucky.utility.client.gui.notifications.NotificationManager;
 import unlucky.utility.client.module.ModuleManager;
 import unlucky.utility.client.module.modules.render.PlayerESP;
 import unlucky.utility.client.util.PerfDebug;
+import unlucky.utility.client.util.PerformanceMonitor;
 import unlucky.utility.client.util.Keys;
 
 /**
@@ -34,6 +36,7 @@ public final class UnluckyClient {
 	public final HudManager hud = new HudManager();
 	public final NotificationManager notifications = new NotificationManager();
 	public final unlucky.utility.client.util.SessionTracker session = new unlucky.utility.client.util.SessionTracker();
+	public final QuickAccess quickAccess = new QuickAccess();
 	public final ConfigManager config = new ConfigManager();
 
 	/** Opens the ClickGUI. Rebindable from the GUI itself. */
@@ -50,6 +53,7 @@ public final class UnluckyClient {
 		unlucky.utility.client.util.ChamsRenderType.init(); // register the chams pipeline early
 		modules.init();
 		hud.init();
+		config.captureDefaults();
 		config.load();
 		// InventoryInfo tooltips: map each data carrier to its renderer
 		net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback.EVENT.register(data -> {
@@ -79,6 +83,7 @@ public final class UnluckyClient {
 		// read the same list, whatever order they happen to be registered in.
 		unlucky.utility.client.util.HealthChangeTracker.onTickStart();
 		modules.tick();
+		if (PerformanceMonitor.active()) PerformanceMonitor.update();
 		session.onTick();
 		unlucky.utility.client.util.InterpolationProbe.onTick();
 		// The shared owners resolve after every module has had its say, so "highest priority
@@ -97,63 +102,54 @@ public final class UnluckyClient {
 		unlucky.utility.client.util.RotationManager.onTickEnd();
 	}
 
+	private static long overlayTime(String name, long start) {
+		if (PerformanceMonitor.active()) {
+			PerformanceMonitor.render(name.equals("PlayerESP") ? "2DESP" : name, System.nanoTime() - start);
+		}
+		if (PerfDebug.ENABLED) PerfDebug.end("overlay." + name, start);
+		return PerfDebug.begin();
+	}
+
 	void renderHud(GuiGraphicsExtractor graphics, float partialTick) {
+		boolean measuring = PerformanceMonitor.active();
 		Minecraft mc = Minecraft.getInstance();
 		unlucky.utility.client.util.Render3D.beginFrame(); // fresh view-projection for this frame
 		unlucky.utility.client.util.EspUniforms.endFrame(); // release last frame's ESP uniform slices
 		// ESP overlays draw beneath the HUD widgets
 		if (mc.level != null) {
-			long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
+			long start = PerfDebug.ENABLED || measuring ? PerfDebug.begin() : 0L;
 			modules.get(unlucky.utility.client.module.modules.render.Tracers.class)
 					.renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.Tracers", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("Tracers", start);
 			modules.get(PlayerESP.class).renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.PlayerESP", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("PlayerESP", start);
 			modules.get(unlucky.utility.client.module.modules.render.NameTags.class).renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.NameTags", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("NameTags", start);
 			modules.get(unlucky.utility.client.module.modules.render.LogoutSpots.class)
 					.renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.LogoutSpots", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("LogoutSpots", start);
 			modules.get(unlucky.utility.client.module.modules.render.ItemESP.class)
 					.renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.ItemESP", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("ItemESP", start);
 			modules.get(unlucky.utility.client.module.modules.render.HitEffects.class)
 					.renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.HitEffects", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("HitEffects", start);
 			modules.get(unlucky.utility.client.module.modules.render.HealthIndicators.class)
 					.renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.HealthIndicators", start);
-				start = PerfDebug.begin();
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("HealthIndicators", start);
 			modules.get(unlucky.utility.client.module.modules.render.EntityOwner.class)
 					.renderOverlay(graphics, partialTick);
-			if (PerfDebug.ENABLED) {
-				PerfDebug.end("overlay.EntityOwner", start);
-			}
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("EntityOwner", start);
+			unlucky.utility.client.util.PlacementGhost.renderInfo(graphics);
+			if (measuring) PerformanceMonitor.render("BlockOutline", System.nanoTime() - start);
 		}
 		// The HUD editor renders the widgets itself so they stay interactive.
 		if (!(mc.gui.screen() instanceof HudEditorScreen)) {
+			long start = measuring ? System.nanoTime() : 0L;
 			hud.render(graphics, false);
+			if (measuring) PerformanceMonitor.render("HUD", System.nanoTime() - start);
 		}
+		if (measuring) PerformanceMonitor.frame();
 		if (PerfDebug.ENABLED) {
 			PerfDebug.flushIfDue();
 		}

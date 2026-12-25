@@ -4,12 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
 import unlucky.utility.client.settings.ColorSetting;
 import unlucky.utility.client.ui.ColorPicker;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.Animation;
-import unlucky.utility.client.util.ColorUtil;
-import unlucky.utility.client.util.Easing;
 import unlucky.utility.client.util.Render2D;
 
 /**
@@ -21,8 +19,10 @@ public class ColorComponent extends GuiComponent {
 
 	private final ColorSetting setting;
 	private final ColorPicker picker = new ColorPicker();
-	private final Animation expand = new Animation(180, false, Easing.CUBIC_OUT);
+	private final GuiMotion expand = new GuiMotion(120, 0);
 	private boolean open;
+
+	@Override protected void onRestore() { picker.close(); }
 
 	public ColorComponent(ColorSetting setting) {
 		this.setting = setting;
@@ -30,21 +30,19 @@ public class ColorComponent extends GuiComponent {
 
 	@Override
 	public int getHeight() {
-		return ROW + (int) (expand.value() * ColorPicker.height());
+		return ROW + (open ? ColorPicker.height() : 0);
 	}
 
 	@Override
 	public boolean isExpanded() {
-		return open || expand.value() > 0.0f;
+		return open;
 	}
 
 	@Override
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		expand.setDirection(open);
-
 		boolean hover = Render2D.hovered(mouseX, mouseY, x, y, width, ROW);
 		ScrollingText.draw(g, setting.getName(), x, y + 2, width - 16,
-				hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim);
+				labelColor(0, hoverAmount(hover)));
 		int swatchX = x + width - 13;
 		Render2D.rect(g, swatchX - 1, y + 1, 13, 9, Theme.borderDark);
 		Render2D.rect(g, swatchX, y + 2, 11, 7, setting.get() | 0xFF000000);
@@ -53,6 +51,7 @@ public class ColorComponent extends GuiComponent {
 		if (extra > 0) {
 			g.enableScissor(x, y + ROW, x + width, y + ROW + extra);
 			picker.render(g, setting, x, y + ROW, width, mouseX, mouseY);
+			expand.reveal(g, x, y + ROW, width, extra);
 			g.disableScissor();
 		}
 	}
@@ -62,6 +61,7 @@ public class ColorComponent extends GuiComponent {
 		if (Render2D.hovered(mouseX, mouseY, x, y, width, ROW)) {
 			if (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) {
 				open = !open;
+				if (open) expand.snap(1);
 				if (!open) {
 					picker.close();
 				}

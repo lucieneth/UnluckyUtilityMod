@@ -16,6 +16,8 @@ public class BindComponent extends GuiComponent {
 	private final KeybindSetting setting;
 	private boolean listening;
 
+	@Override protected void onRestore() { listening = false; }
+
 	// Capturing a keybind fires keyPressed, which vanilla immediately follows with a
 	// charTyped for the same physical key. Record when a bind is swallowed so a focused
 	// text field (e.g. the ClickGUI module search) can ignore that trailing char instead
@@ -54,7 +56,8 @@ public class BindComponent extends GuiComponent {
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		String value = listening ? "[...]" : "[" + keyName(setting.get()) + "]";
 		int valueWidth = Render2D.width(value);
-		ScrollingText.draw(g, setting.getName(), x, y + 2, width - valueWidth - 3, Theme.textDim);
+		ScrollingText.draw(g, setting.getName(), x, y + 2, width - valueWidth - 3,
+				labelColor(0, hoverAmount(hovered(mouseX, mouseY))));
 		ScrollingText.drawRight(g, value, x, y + 2, width,
 				listening ? ClickGuiPalette.accent2() : Theme.textDim);
 	}

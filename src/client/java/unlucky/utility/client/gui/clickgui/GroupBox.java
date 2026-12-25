@@ -1,28 +1,17 @@
 package unlucky.utility.client.gui.clickgui;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import com.mojang.blaze3d.platform.InputConstants;
 import unlucky.utility.client.gui.clickgui.component.BindComponent;
-import unlucky.utility.client.gui.clickgui.component.BooleanComponent;
-import unlucky.utility.client.gui.clickgui.component.ColorComponent;
 import unlucky.utility.client.gui.clickgui.component.GuiComponent;
-import unlucky.utility.client.gui.clickgui.component.ModeComponent;
-import unlucky.utility.client.gui.clickgui.component.SliderComponent;
+import unlucky.utility.client.gui.clickgui.component.ScrollingText;
 import unlucky.utility.client.module.Module;
-import unlucky.utility.client.settings.BooleanSetting;
-import unlucky.utility.client.settings.ColorSetting;
-import unlucky.utility.client.settings.KeybindSetting;
-import unlucky.utility.client.settings.ModeSetting;
-import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.settings.Setting;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.Animation;
 import unlucky.utility.client.util.ColorUtil;
-import unlucky.utility.client.util.Easing;
 import unlucky.utility.client.util.Render2D;
 import unlucky.utility.client.util.Keys;
 
@@ -39,8 +28,10 @@ public class GroupBox {
 	private static final int DOTS_W = 3 * DOT + 2 * DOT_GAP;
 
 	private final Module module;
-	private final List<GuiComponent> components = new ArrayList<>();
-	private final Animation enabledAnim;
+	private final List<GuiComponent> components;
+	private final GuiMotion enabledAnim = new GuiMotion(105);
+	private final GuiMotion hover = new GuiMotion(90);
+	private final GuiMotion fold = new GuiMotion(120, 0);
 	private boolean listeningForBind;
 	/** Whether a box past the row limit is currently showing everything. */
 	private boolean expanded;
@@ -48,46 +39,24 @@ public class GroupBox {
 	private int y;
 	private int width;
 
+	private final RowTools tools;
+
 	public GroupBox(Module module) {
-		this.module = module;
-		this.enabledAnim = new Animation(160, module.isEnabled(), Easing.QUAD_OUT);
-		for (Setting<?> setting : module.getSettings()) {
-			GuiComponent component = switch (setting) {
-				case unlucky.utility.client.settings.ActionSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.ActionComponent(s);
-				case unlucky.utility.client.settings.PreviewSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.PreviewComponent(s);
-				case unlucky.utility.client.settings.ToggleGroupSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.ToggleGroupComponent(s);
-				case unlucky.utility.client.settings.GroupSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.GroupComponent(s);
-				case BooleanSetting s -> new BooleanComponent(s);
-				case NumberSetting s -> new SliderComponent(s);
-				case ModeSetting s -> new ModeComponent(s);
-				case ColorSetting s -> new ColorComponent(s);
-				case KeybindSetting s -> new BindComponent(s);
-				case unlucky.utility.client.settings.BlockListSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.BlockListComponent(s);
-				case unlucky.utility.client.settings.ItemListSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.ItemListComponent(s);
-				case unlucky.utility.client.settings.BrewQueueSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.BrewQueueComponent(s);
-				case unlucky.utility.client.settings.PatternSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.PatternComponent(s);
-				case unlucky.utility.client.settings.StringSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.StringComponent(s);
-				case unlucky.utility.client.settings.StringListSetting s ->
-						new unlucky.utility.client.gui.clickgui.component.StringListComponent(s);
-				default -> null;
-			};
-			if (component != null) {
-				// the one place a component learns its setting, so hiding works for
-				// every row type without each of them knowing about it
-				component.owns(setting);
-				components.add(component);
-			}
-		}
+		this(module, null);
 	}
+
+	GroupBox(Module module, Setting<?> target) {
+		this.module = module;
+		this.components = ModuleComponents.create(module, target);
+		this.tools = new RowTools(module);
+	}
+
+	int reveal(Setting<?> target) {
+		expanded = true;
+		return target == null ? 0 : 4 + PAD + ROW + tools.reveal(components, target);
+	}
+
+	String hint() { return tools.hint; }
 
 	public Module getModule() {
 		return module;
@@ -95,7 +64,11 @@ public class GroupBox {
 
 	/** True when the mouse is over the module's title on the box border. */
 	public boolean titleHovered(double mouseX, double mouseY) {
-		return Render2D.hovered(mouseX, mouseY, x + 7, y, Render2D.width(module.getName()) + 6, 9);
+		return Render2D.hovered(mouseX, mouseY, x + 7, y, Math.min(width - 34, Render2D.width(module.getName()) + 6), 9);
+	}
+
+	private boolean headerHovered(double mx, double my) {
+		return Render2D.hovered(mx, my, x, y - 1, width, RowTools.GUTTER);
 	}
 
 	public void setBounds(int x, int y, int width) {
@@ -155,7 +128,7 @@ public class GroupBox {
 	}
 
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		enabledAnim.setDirection(module.isEnabled());
+		float enabled = enabledAnim.toward(module.isEnabled());
 		int boxTop = y + 4;
 		int height = getHeight();
 
@@ -166,9 +139,11 @@ public class GroupBox {
 		// title patch breaks the top border; an enabled module glows into the
 		// flowing accent, fading in as it turns on
 		String title = module.getName();
-		Render2D.rect(g, x + 7, y, Render2D.width(title) + 6, 9, Theme.window);
-		Render2D.textNoShadow(g, title, x + 10, y,
-				ColorUtil.lerp(Theme.text, Theme.flowingAccent(0.0f), enabledAnim.value()));
+		int actions = tools.header(g, x + width - 4, y - 1, mouseX, headerHovered(mouseX, mouseY), true);
+		int titleWidth = width - 18 - actions;
+		Render2D.rect(g, x + 7, y, Math.min(titleWidth, Render2D.width(title)) + 6, 9, Theme.window);
+		ScrollingText.draw(g, title, x + 10, y, titleWidth,
+				ColorUtil.lerp(Theme.text, Theme.flowingAccent(0.0f), enabled));
 
 		int innerX = x + PAD;
 		int innerWidth = width - 2 * PAD;
@@ -178,9 +153,9 @@ public class GroupBox {
 		// enabled row
 		boolean toggleable = module.isToggleable();
 		boolean hoverEnabled = toggleable && Render2D.hovered(mouseX, mouseY, innerX, rowY, innerWidth, ROW);
-		Render2D.checkbox(g, innerX, rowY + 2, 8, enabledAnim.value());
-		int offColor = hoverEnabled ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim;
-		int labelColor = ColorUtil.lerp(offColor, Theme.flowingAccent(0.15f), enabledAnim.value());
+		Render2D.checkbox(g, innerX, rowY + 2, 8, enabled);
+		int offColor = ColorUtil.lerp(Theme.textDim, Theme.text, hover.toward(hoverEnabled) * 0.5f);
+		int labelColor = ColorUtil.lerp(offColor, Theme.flowingAccent(0.15f), enabled);
 		Render2D.textNoShadow(g, module.rowLabel(), innerX + 12, rowY + 2, labelColor);
 		rowY += ROW;
 
@@ -195,20 +170,26 @@ public class GroupBox {
 				truncated = true;
 				break;
 			}
-			component.setBounds(innerX, rowY, innerWidth);
+			component.setBounds(innerX, rowY, innerWidth - RowTools.GUTTER);
+			tools.render(g, component.setting(), innerX, rowY, innerWidth, mouseX, mouseY);
 			component.render(g, mouseX, mouseY);
 			rowY += component.getHeight();
 		}
 
 		// bind row
 		if (!truncated && rowY + ROW <= limit) {
+			tools.render(g, module.bindSetting(), innerX, rowY, innerWidth, mouseX, mouseY);
 			Render2D.textNoShadow(g, "Bind", innerX, rowY + 2, Theme.textDim);
 			String bind = listeningForBind ? "[...]" : "[" + BindComponent.keyName(module.getKeyBind()) + "]";
-			Render2D.textNoShadow(g, bind, innerX + innerWidth - Render2D.width(bind), rowY + 2,
+			Render2D.textNoShadow(g, bind, innerX + innerWidth - RowTools.GUTTER - Render2D.width(bind), rowY + 2,
 					listeningForBind ? Theme.accent2 : Theme.textDim);
 		}
 
 		if (collapsible()) {
+			if (expanded) {
+				int top = y + 4 + PAD + lineLimit();
+				fold.reveal(g, innerX, top, innerWidth, limit - top);
+			}
 			drawExpander(g, mouseX, mouseY, height);
 		}
 	}
@@ -239,14 +220,16 @@ public class GroupBox {
 		int rowY = y + 4 + PAD;
 		int limit = rowY + shownHeight();
 
+		if (headerHovered(mouseX, mouseY) && tools.headerClick(x + width - 4, mouseX, button)) return true;
 		// the expander sits on the border, outside the rows, so it is asked first
 		if (button == InputConstants.MOUSE_BUTTON_LEFT && collapsible() && expanderHovered(mouseX, mouseY)) {
 			expanded = !expanded;
+			if (expanded) fold.snap(1);
 			return true;
 		}
 		if (button == InputConstants.MOUSE_BUTTON_LEFT && module.isToggleable()
 				&& Render2D.hovered(mouseX, mouseY, innerX, rowY, innerWidth, ROW)) {
-			module.toggle();
+			QuickAccess.toggle(module);
 			return true;
 		}
 		rowY += ROW;
@@ -258,13 +241,15 @@ public class GroupBox {
 			if (rowY + component.getHeight() > limit) {
 				return false; // folded away: not drawn, so not clickable
 			}
-			component.setBounds(innerX, rowY, innerWidth);
-			if (component.mouseClicked(mouseX, mouseY, button)) {
+			component.setBounds(innerX, rowY, innerWidth - RowTools.GUTTER);
+			if (tools.rowClick(component.setting(), innerX, rowY, innerWidth, mouseX, mouseY, button)
+					|| component.mouseClicked(mouseX, mouseY, button)) {
 				return true;
 			}
 			rowY += component.getHeight();
 		}
 
+		if (rowY + ROW <= limit && tools.rowClick(module.bindSetting(), innerX, rowY, innerWidth, mouseX, mouseY, button)) return true;
 		if (button == InputConstants.MOUSE_BUTTON_LEFT && rowY + ROW <= limit
 				&& Render2D.hovered(mouseX, mouseY, innerX, rowY, innerWidth, ROW)) {
 			listeningForBind = !listeningForBind;
@@ -292,7 +277,7 @@ public class GroupBox {
 			if (rowY + component.getHeight() > limit) {
 				return false;
 			}
-			component.setBounds(innerX, rowY, innerWidth);
+			component.setBounds(innerX, rowY, innerWidth - RowTools.GUTTER);
 			if (component.mouseScrolled(mouseX, mouseY, amount)) {
 				return true;
 			}

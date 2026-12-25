@@ -1,5 +1,6 @@
 package unlucky.utility.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -9,13 +10,13 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.render.BlockOutline;
 import unlucky.utility.client.util.PlacementGhost;
+import unlucky.utility.client.util.PerformanceMonitor;
 import unlucky.utility.client.util.StorageEspRenderer;
 
 /**
@@ -25,11 +26,20 @@ import unlucky.utility.client.util.StorageEspRenderer;
  */
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
-	@Inject(method = "submitBlockEntities", at = @At("TAIL"))
-	private void unlucky$submitStorageEsp(PoseStack poseStack, LevelRenderState renderState,
-			SubmitNodeCollector collector, CallbackInfo ci) {
+	@WrapMethod(method = "submitBlockEntities")
+	private void unlucky$submitBlockEntities(PoseStack poseStack, LevelRenderState renderState,
+			SubmitNodeCollector collector, Operation<Void> original) {
+		// During submission only, render the existing single chest as the other
+		// half. Drawing both models on top of each other would leave two latches.
+		long start = PerformanceMonitor.beginRender();
+		var paired = PlacementGhost.submit(poseStack, collector, renderState);
+		PerformanceMonitor.endRender("BlockOutline", start);
+		try {
+			original.call(poseStack, renderState, collector);
+		} finally {
+			if (paired != null) paired.type = ChestType.SINGLE;
+		}
 		StorageEspRenderer.submit(poseStack, collector);
-		PlacementGhost.submit(poseStack, collector);
 	}
 
 	/**
@@ -51,7 +61,9 @@ public class LevelRendererMixin {
 			RenderType renderType, BlockOutlineRenderState state, int color, float width,
 			boolean translucent, Operation<Void> original) {
 		BlockOutline module = UnluckyClient.INSTANCE.modules.get(BlockOutline.class);
+		long start = PerformanceMonitor.beginRender();
 		BlockOutline.Decision decision = module.decide(state.pos(), state.shape(), color, width);
+		PerformanceMonitor.endRender("BlockOutline", start);
 		if (!decision.draw()) {
 			return;
 		}

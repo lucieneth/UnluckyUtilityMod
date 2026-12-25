@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import unlucky.utility.client.UnluckyClient;
+import unlucky.utility.client.util.PerformanceMonitor;
 import unlucky.utility.client.module.modules.render.SkinLayers3D;
 import unlucky.utility.client.util.ChamsRenderState;
 import unlucky.utility.client.util.skinlayers.SkinLayerMeshes.PartMeshes;
@@ -61,6 +62,7 @@ public class SkinLayer3DFeature extends RenderLayer<AvatarRenderState, PlayerMod
 		if (!meshes.usable()) {
 			return;
 		}
+		long start = PerformanceMonitor.beginRender();
 		boolean slim = module.isSlim(state);
 		RenderType renderType = RenderTypes.entityTranslucent(state.skin.body().texturePath(), true);
 		PlayerModel model = getParentModel();
@@ -90,6 +92,7 @@ public class SkinLayer3DFeature extends RenderLayer<AvatarRenderState, PlayerMod
 				part(poseStack, collector, renderType, light, overlay, model.rightLeg, meshes.rightLeg(), Offset.LEG, slim);
 			}
 		}
+		PerformanceMonitor.endRender(module.getName(), start);
 	}
 
 	/**
@@ -98,9 +101,11 @@ public class SkinLayer3DFeature extends RenderLayer<AvatarRenderState, PlayerMod
 	 */
 	public static void submitSleeve(PoseStack poseStack, SubmitNodeCollector collector, int light,
 			Identifier texture, ModelPart arm, boolean left, boolean slim) {
+		long start = PerformanceMonitor.beginRender();
 		PartMeshes meshes = SkinLayerMeshes.get(texture, slim);
 		part(poseStack, collector, RenderTypes.entityTranslucent(texture), light, OverlayTexture.NO_OVERLAY, arm,
 				left ? meshes.leftArm() : meshes.rightArm(), left ? Offset.LEFT_ARM : Offset.RIGHT_ARM, slim);
+		PerformanceMonitor.endRender("3DSkinLayers", start);
 	}
 
 	private static void part(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light,

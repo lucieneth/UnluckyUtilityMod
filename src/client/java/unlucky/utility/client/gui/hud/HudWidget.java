@@ -43,6 +43,7 @@ public abstract class HudWidget {
 	 * without overwriting one another in ConfigManager's JSON object.
 	 */
 	private String instanceId;
+	private String editorGroup;
 	private String editorDisplayName;
 	private boolean primaryInstance = true;
 	// Appended lazily after concrete widgets declare their own toggle/settings,
@@ -121,32 +122,39 @@ public abstract class HudWidget {
 		return settings;
 	}
 
+	enum Section {
+		WIDGET("Widget"), LAYOUT("Layout"), STYLE("Style"), TEXT("Text"), MOTION("Motion");
+		final String title;
+		Section(String title) { this.title = title; }
+	}
+
+	private final java.util.Map<Setting<?>, Section> sections = new java.util.IdentityHashMap<>();
+	private final java.util.Map<Setting<?>, String> editorKeys = new java.util.IdentityHashMap<>();
+
+	Section section(Setting<?> setting) { return sections.getOrDefault(setting, Section.WIDGET); }
+
+	public String settingKey(Setting<?> setting) {
+		return editorKeys.getOrDefault(setting, setting.getName());
+	}
+
+	private void section(Section section, Setting<?>... entries) {
+		for (Setting<?> entry : entries) {
+			// A widget can have a private control with the same label as a shared one.
+			if (settings.stream().anyMatch(s -> s.getName().equals(entry.getName()))) {
+				editorKeys.put(entry, "Editor." + entry.getName());
+			}
+			sections.put(entry, section);
+			settings.add(entry);
+		}
+	}
+
 	private void ensureEditorSettings() {
 		if (!editorSettingsAdded) {
 			editorSettingsAdded = true;
-			settings.add(locked);
-			settings.add(anchor);
-			settings.add(anchorMargin);
-			settings.add(widgetScale);
-			settings.add(opacity);
-			settings.add(padding);
-			settings.add(backgroundMode);
-			settings.add(cornerRadius);
-			settings.add(borderMode);
-			settings.add(accentMode);
-			settings.add(accentColor);
-			settings.add(accentColor2);
-			settings.add(rgbSpeed);
-			settings.add(textScale);
-			settings.add(fontStyle);
-			settings.add(textStyle);
-			settings.add(uppercase);
-			settings.add(animation);
-			settings.add(animationSpeed);
-			settings.add(animationDirection);
-			settings.add(density);
-			settings.add(orientation);
-			settings.add(contentAlignment);
+			section(Section.LAYOUT, locked, anchor, anchorMargin, widgetScale, padding, density, orientation, contentAlignment);
+			section(Section.STYLE, opacity, backgroundMode, cornerRadius, borderMode, accentMode, accentColor, accentColor2, rgbSpeed);
+			section(Section.TEXT, textScale, fontStyle, textStyle, uppercase);
+			section(Section.MOTION, animation, animationSpeed, animationDirection);
 			anchorMargin.showWhen(() -> !anchor.is("Free"));
 			accentColor.showWhen(() -> accentMode.is("Static") || accentMode.is("Gradient"));
 			accentColor2.showWhen(() -> accentMode.is("Gradient"));
@@ -154,6 +162,20 @@ public abstract class HudWidget {
 			animationSpeed.showWhen(() -> !animation.is("Off"));
 			animationDirection.showWhen(() -> animation.is("Slide"));
 		}
+	}
+
+	/** Group membership belongs to the layout, independent of style or widget type. */
+	public String editorGroup() { return editorGroup; }
+
+	public void setEditorGroup(String id) {
+		editorGroup = id == null || id.isBlank() || id.length() > 64 ? null : id;
+	}
+
+	public boolean isStyleSetting(Setting<?> setting) {
+		return switch (section(setting)) {
+			case STYLE, TEXT, MOTION -> true;
+			default -> false;
+		};
 	}
 
 	public boolean isLayoutLocked() {
@@ -274,11 +296,13 @@ public abstract class HudWidget {
 	public int getContentHeight() { return lastHeight; }
 
 	public double getFracX() {
-		return Double.isNaN(fracX) ? 0.0 : fracX;
+		if (Double.isNaN(fracX)) applyDefaultPosition();
+		return fracX;
 	}
 
 	public double getFracY() {
-		return Double.isNaN(fracY) ? 0.0 : fracY;
+		if (Double.isNaN(fracY)) applyDefaultPosition();
+		return fracY;
 	}
 
 	public void setFractions(double fx, double fy) {
@@ -367,7 +391,7 @@ public abstract class HudWidget {
 		if (Double.isNaN(fracX)) applyDefaultPosition();
 		updateVisibility(editing);
 		absX = anchoredLeft(screenWidth);
-		absY = anchoredTop(screenHeight) + Math.round(easePush());
+		absY = anchoredTop(screenHeight) + (editing ? 0 : Math.round(easePush()));
 		anchorRight = absX + lastWidth / 2 > screenWidth / 2;
 		anchorBottom = absY + lastHeight / 2 > screenHeight / 2;
 		frameTransitionScale = animation.is("Scale") ? Math.max(visibility, 0.01f) : 1.0f;
@@ -455,6 +479,7 @@ public abstract class HudWidget {
 		return switch (anchor.get()) {
 			case "Top", "Center", "Bottom" -> edge + available / 2;
 			case "Top right", "Right", "Bottom right" -> edge + available;
+			case "Top left", "Left", "Bottom left" -> edge;
 			default -> edge + (int) Math.round(getFracX() * available);
 		};
 	}
@@ -465,6 +490,7 @@ public abstract class HudWidget {
 		return switch (anchor.get()) {
 			case "Left", "Center", "Right" -> edge + available / 2;
 			case "Bottom left", "Bottom", "Bottom right" -> edge + available;
+			case "Top left", "Top", "Top right" -> edge;
 			default -> edge + (int) Math.round(getFracY() * available);
 		};
 	}

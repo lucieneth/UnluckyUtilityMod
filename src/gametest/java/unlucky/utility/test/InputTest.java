@@ -51,14 +51,20 @@ public class InputTest implements FabricClientGameTest {
 			LOGGER.info("[input] skipped — {}", filter);
 			return;
 		}
+		context.runOnClient(mc -> unlucky.utility.client.util.SkinAvatarCheck.run());
+		unlucky.utility.client.gui.configs.ClientToolsCheck.title(context);
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			singleplayer.getConnection().waitForChunksRender();
+			unlucky.utility.client.util.SkinAvatarCheck.demo(context);
 			if (filter.input()) {
 				clientKeys(context);
 				moduleBind(context);
 			}
 			// The ClickGUI's buttons are as much the UI's as the input path's.
 			clickGuiButtons(context);
+			unlucky.utility.client.gui.clickgui.SearchCheck.run(context);
+			unlucky.utility.client.gui.hud.HudEditorCheck.run(context);
+			unlucky.utility.client.gui.configs.ClientToolsCheck.run(context);
 			if (filter.input()) {
 				textInput(context);
 			}
@@ -165,7 +171,10 @@ public class InputTest implements FabricClientGameTest {
 		});
 		context.waitTicks(2);
 		// first module row: panel y + 12 (header) + 1, 14 tall — aim for its middle
+		moveCursorToGui(context, 4, 4);
+		context.takeScreenshot("future_idle");
 		moveCursorToGui(context, 40, 40 + 13 + 7);
+		context.takeScreenshot("future_hover");
 
 		List<Boolean> before = enabledStates(context);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -211,7 +220,7 @@ public class InputTest implements FabricClientGameTest {
 		}
 	}
 
-	private static void moveCursorToGui(ClientGameTestContext context, int guiX, int guiY) {
+	public static void moveCursorToGui(ClientGameTestContext context, int guiX, int guiY) {
 		double[] window = context.computeOnClient(mc -> {
 			Window w = mc.getWindow();
 			return new double[]{

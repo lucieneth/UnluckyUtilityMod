@@ -3,7 +3,6 @@ package unlucky.utility.client.gui.configs;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -22,6 +21,7 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.config.ConfigManager;
 import unlucky.utility.client.gui.BlursBackground;
 import unlucky.utility.client.gui.FrameBlur;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.gui.clickgui.ClickGuiToolbar;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiToolbar;
 import unlucky.utility.client.module.modules.client.ThemeModule;
@@ -53,7 +53,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 	private static final int FIELD_H = 16;
 	private static final int ROW_H = 24;
 	private static final int PAD = 8;
-	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d.M. HH:mm");
+	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d.M.yyyy  HH:mm:ss");
 
 	private static final TextBox NAME = new TextBox();
 	private static int scroll;
@@ -64,6 +64,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 	private String status = "";
 	private int statusColor = Theme.textDim;
 	private boolean draggingName;
+	private boolean backups;
 	/** Cached per frame-batch; refreshed after every mutation instead of every draw. */
 	private List<Path> profiles = List.of();
 
@@ -93,7 +94,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 		windowH = Math.min(240, height - 60);
 		windowX = (width - W) / 2;
 		windowY = (height - windowH) / 2;
-		profiles = config().listProfiles();
+		profiles = backups ? config().listBackups() : config().listProfiles();
 	}
 
 	@Override
@@ -118,28 +119,36 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 
 		int x = windowX + PAD;
 		int y = windowY + PAD;
-		Render2D.text(g, "Configs", x, y, Theme.text);
-		String count = profiles.size() + " saved";
-		Render2D.textNoShadow(g, count, windowX + W - PAD - Render2D.width(count), y, Theme.textDim);
+		Render2D.textNoShadow(g, "Configs", x, y, backups ? Theme.textDim : Theme.text);
+		Render2D.textNoShadow(g, "Backups", x + 53, y, backups ? Theme.text : Theme.textDim);
+		Render2D.rect(g, x + (backups ? 53 : 0), y + 10, Render2D.width(backups ? "Backups" : "Configs"), 1, ClickGuiPalette.accent1());
+		toolLink(g, x + 116, y, "Performance", mouseX, mouseY);
+		toolLink(g, x + 198, y, "What's New", mouseX, mouseY);
 		y += 14;
 
-		// name field + Save
-		int saveW = 34;
-		int fieldW = W - 2 * PAD - saveW - 4;
-		Render2D.rect(g, x - 1, y - 1, fieldW + 2, FIELD_H + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, fieldW, FIELD_H, Theme.surface);
-		NAME.render(g, x + 4, y + 4, fieldW - 8, true, "Config name...");
-		boolean saveHover = Render2D.hovered(mouseX, mouseY, saveX(), y, saveW, FIELD_H);
-		Render2D.rect(g, saveX() - 1, y - 1, saveW + 2, FIELD_H + 2, Theme.borderDark);
-		Render2D.rect(g, saveX(), y, saveW, FIELD_H, saveHover ? Theme.surface : Theme.sidebar);
-		Render2D.textNoShadow(g, "Save", saveX() + (saveW - Render2D.width("Save")) / 2, y + 4,
-				saveHover ? Theme.text : Theme.textDim);
+		if (backups) {
+			Render2D.textNoShadow(g, "Restore also backs up your current settings.", x, y + 4, Theme.textDim);
+		} else {
+			// name field + Save
+			int saveW = 34;
+			int fieldW = W - 2 * PAD - saveW - 4;
+			Render2D.rect(g, x - 1, y - 1, fieldW + 2, FIELD_H + 2, Theme.borderDark);
+			Render2D.rect(g, x, y, fieldW, FIELD_H, Theme.surface);
+			NAME.render(g, x + 4, y + 4, fieldW - 8, true, "Config name...");
+			boolean saveHover = Render2D.hovered(mouseX, mouseY, saveX(), y, saveW, FIELD_H);
+			Render2D.rect(g, saveX() - 1, y - 1, saveW + 2, FIELD_H + 2, Theme.borderDark);
+			Render2D.rect(g, saveX(), y, saveW, FIELD_H, saveHover ? Theme.surface : Theme.sidebar);
+			Render2D.textNoShadow(g, "Save", saveX() + (saveW - Render2D.width("Save")) / 2, y + 4,
+					saveHover ? Theme.text : Theme.textDim);
+		}
 		y += FIELD_H + 4;
 
-		if (!status.isEmpty()) {
+		if (status.isEmpty()) {
+			Render2D.textNoShadow(g, profiles.size() + " saved", x, y, Theme.textDim);
+		} else {
 			boolean error = status.startsWith("§c");
-			Render2D.textNoShadow(g, error ? status.substring(2) : status, x, y,
-					error ? 0xFFFF5555 : statusColor);
+			unlucky.utility.client.gui.clickgui.component.ScrollingText.draw(g, error ? status.substring(2) : status,
+					x, y, W - 2 * PAD, error ? 0xFFFF5555 : statusColor);
 		}
 		y += 11;
 
@@ -150,7 +159,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 		scroll = Math.clamp(scroll, 0, Math.max(0, contentH - (listBottom - listTop)));
 		g.enableScissor(windowX, listTop, windowX + W, listBottom);
 		if (profiles.isEmpty()) {
-			Render2D.textNoShadow(g, "No configs yet — name one and hit Save", x, listTop + 4, Theme.textDim);
+			Render2D.textNoShadow(g, backups ? "Backups appear after your first change." : "No configs yet — name one and hit Save", x, listTop + 4, Theme.textDim);
 		}
 		int rowY = listTop - scroll;
 		for (Path profile : profiles) {
@@ -159,17 +168,23 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 				if (rowHover) {
 					Render2D.rect(g, x, rowY, W - 2 * PAD, ROW_H, Theme.surface);
 				}
-				Render2D.textNoShadow(g, ConfigManager.profileName(profile), x + 4, rowY + 4, Theme.text);
-				Render2D.textNoShadow(g, modified(profile), x + 4, rowY + 13, Theme.textDim);
-
-				boolean loadHover = Render2D.hovered(mouseX, mouseY, loadX(), rowY + 4, 30, FIELD_H);
-				Render2D.rect(g, loadX(), rowY + 4, 30, FIELD_H, loadHover ? Theme.surface : Theme.sidebar);
-				Render2D.textNoShadow(g, "Load", loadX() + (30 - Render2D.width("Load")) / 2, rowY + 8,
-						loadHover ? Theme.accent1 : Theme.textDim);
-
-				boolean removeHover = Render2D.hovered(mouseX, mouseY, removeX(), rowY, 12, ROW_H);
-				Render2D.textNoShadow(g, "x", removeX() + 3, rowY + 8,
-						removeHover ? 0xFFFF5555 : (rowHover ? Theme.textDim : ColorUtil.withAlpha(Theme.textDim, 90)));
+				if (backups) {
+					Render2D.textNoShadow(g, modified(profile), x + 4, rowY + 8, Theme.text);
+				} else {
+					g.enableScissor(x, rowY, loadX() - 3, rowY + ROW_H);
+					Render2D.textNoShadow(g, ConfigManager.profileName(profile), x + 4, rowY + 4, Theme.text);
+					Render2D.textNoShadow(g, modified(profile), x + 4, rowY + 13, Theme.textDim);
+					boolean removeHover = Render2D.hovered(mouseX, mouseY, removeX(), rowY, 12, ROW_H);
+					g.disableScissor();
+					Render2D.textNoShadow(g, "x", removeX() + 3, rowY + 8,
+							removeHover ? 0xFFFF5555 : (rowHover ? Theme.textDim : ColorUtil.withAlpha(Theme.textDim, 90)));
+				}
+				String action = backups ? "Restore" : "Load";
+				int actionW = backups ? 50 : 30;
+				boolean loadHover = Render2D.hovered(mouseX, mouseY, loadX(), rowY + 4, actionW, FIELD_H);
+				Render2D.rect(g, loadX(), rowY + 4, actionW, FIELD_H, loadHover ? Theme.surface : Theme.sidebar);
+				Render2D.textNoShadow(g, action, loadX() + (actionW - Render2D.width(action)) / 2, rowY + 8,
+						loadHover ? ClickGuiPalette.accent1() : Theme.textDim);
 			}
 			rowY += ROW_H;
 		}
@@ -181,7 +196,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 			int barH = Math.max(viewH * viewH / contentH, 10);
 			int barY = listTop + (viewH - barH) * scroll / Math.max(1, contentH - viewH);
 			Render2D.rect(g, windowX + W - 4, listTop, 2, viewH, Theme.surface);
-			Render2D.verticalGradient(g, windowX + W - 4, barY, 2, barH, Theme.accent1, Theme.accent2);
+			Render2D.verticalGradient(g, windowX + W - 4, barY, 2, barH, ClickGuiPalette.accent1(), ClickGuiPalette.accent2());
 		}
 
 		// bottom action row: Open folder / Import / Export
@@ -256,31 +271,42 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 	private void setStatus(String message) {
 		status = message;
 		statusColor = Theme.textDim;
-		profiles = config().listProfiles();
+		profiles = backups ? config().listBackups() : config().listProfiles();
 	}
 
 	private void saveTyped() {
 		setStatus(config().saveProfile(NAME.text()));
 		if (!status.startsWith("§c")) {
-			statusColor = Theme.accent1;
+			statusColor = ClickGuiPalette.accent1();
 			NAME.clear();
 		}
 	}
 
-	/** Import: pick any JSON, copy it into the configs folder, then load it. */
+	private void toolLink(GuiGraphicsExtractor g, int x, int y, String label, int mx, int my) {
+		Render2D.textNoShadow(g, label, x, y, Render2D.hovered(mx, my, x - 3, y - 2, 72, 14)
+				? ClickGuiPalette.accent1() : Theme.textDim);
+	}
+
+	private void review(Path profile, boolean importing) {
+		if (minecraft.gui.screen() != this) return;
+		try {
+			var preview = config().preview(profile);
+			boolean restore = backups && !importing;
+			String label = restore ? modified(profile) : ConfigManager.profileName(profile);
+			String action = importing ? "Import" : restore ? "Restore" : "Load";
+			minecraft.gui.setScreen(new ComparisonScreen(this, preview, action, label, () -> {
+				String result = config().confirm(preview, importing);
+				setStatus(restore && !result.startsWith("§c") ? "Restored " + label : result);
+				if (!status.startsWith("§c")) statusColor = ClickGuiPalette.accent1();
+			}));
+		} catch (java.io.IOException | RuntimeException e) {
+			setStatus("§cCannot read this profile");
+		}
+	}
+
 	private void importFile() {
-		FileDialogs.open("Import Unlucky config", config().configsDir(), "Unlucky config", "json", source -> {
-			try {
-				Path target = config().configsDir().resolve(source.getFileName());
-				Files.createDirectories(config().configsDir());
-				if (!source.equals(target)) {
-					Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-				}
-				setStatus(config().loadProfile(target));
-			} catch (Exception e) {
-				setStatus("§cImport failed: " + e.getMessage());
-			}
-		});
+		FileDialogs.open("Import Unlucky config", config().configsDir(), "Unlucky config", "json",
+				source -> review(source, true));
 	}
 
 	/** Export: save the live settings wherever the dialog points (Desktop, Discord drop, ...). */
@@ -291,11 +317,9 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 					try {
 						Path path = chosen.toString().endsWith(".json")
 								? chosen : Path.of(chosen + ".json");
-						Files.writeString(path,
-								new com.google.gson.GsonBuilder().setPrettyPrinting().create()
-										.toJson(config().toJson()));
+						config().exportProfile(path);
 						setStatus("Exported to " + path.getFileName());
-						statusColor = Theme.accent1;
+						statusColor = ClickGuiPalette.accent1();
 					} catch (Exception e) {
 						setStatus("§cExport failed: " + e.getMessage());
 					}
@@ -323,13 +347,27 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 			return super.mouseClicked(event, doubleClick);
 		}
+		if (Render2D.hovered(mx, my, fieldX() + 113, windowY + PAD - 2, 72, 14)) {
+			minecraft.gui.setScreen(new PerformanceScreen(this));
+			return true;
+		}
+		if (Render2D.hovered(mx, my, fieldX() + 195, windowY + PAD - 2, 72, 14)) {
+			minecraft.gui.setScreen(new WhatsNewScreen(this));
+			return true;
+		}
+		if (Render2D.hovered(mx, my, fieldX(), windowY + PAD - 2, 101, 14)) {
+			backups = mx >= fieldX() + 50;
+			scroll = 0;
+			setStatus("");
+			return true;
+		}
 		int fieldW = W - 2 * PAD - 34 - 4;
-		if (Render2D.hovered(mx, my, fieldX(), fieldY(), fieldW, FIELD_H)) {
+		if (!backups && Render2D.hovered(mx, my, fieldX(), fieldY(), fieldW, FIELD_H)) {
 			NAME.click(mx - (fieldX() + 4));
 			draggingName = true;
 			return true;
 		}
-		if (Render2D.hovered(mx, my, saveX(), fieldY(), 34, FIELD_H)) {
+		if (!backups && Render2D.hovered(mx, my, saveX(), fieldY(), 34, FIELD_H)) {
 			saveTyped();
 			return true;
 		}
@@ -360,14 +398,11 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 		int rowY = listTop - scroll;
 		for (Path profile : List.copyOf(profiles)) {
 			boolean inView = my >= Math.max(rowY, listTop) && my < Math.min(rowY + ROW_H, listBottom);
-			if (inView && Render2D.hovered(mx, my, loadX(), rowY + 4, 30, FIELD_H)) {
-				setStatus(config().loadProfile(profile));
-				if (!status.startsWith("§c")) {
-					statusColor = Theme.accent1;
-				}
+			if (inView && Render2D.hovered(mx, my, loadX(), rowY + 4, backups ? 50 : 30, FIELD_H)) {
+				review(profile, false);
 				return true;
 			}
-			if (inView && Render2D.hovered(mx, my, removeX(), rowY, 12, ROW_H)) {
+			if (!backups && inView && Render2D.hovered(mx, my, removeX(), rowY, 12, ROW_H)) {
 				try {
 					Files.deleteIfExists(profile);
 					setStatus(ConfigManager.profileName(profile) + " deleted");
@@ -404,7 +439,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		if (NAME.charTyped(event)) {
+		if (!backups && NAME.charTyped(event)) {
 			return true;
 		}
 		return super.charTyped(event);
@@ -412,6 +447,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (backups) return super.keyPressed(event);
 		if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
 			saveTyped();
 			return true;

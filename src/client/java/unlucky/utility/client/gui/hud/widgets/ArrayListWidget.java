@@ -147,7 +147,7 @@ public class ArrayListWidget extends HudWidget {
 			Render2D.hudPanel(g, getX(), getY(), contentWidth, listHeight, true);
 		}
 
-		boolean right = alignsRight(g.guiWidth());
+		boolean right = anchorRight();
 		int y = getY();
 		int index = 0;
 		Category drawnCategory = null;

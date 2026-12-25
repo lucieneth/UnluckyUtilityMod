@@ -3,32 +3,18 @@ package unlucky.utility.client.gui.clickgui.component;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import unlucky.utility.client.util.Render2D;
 
-/**
- * Text renderer used by Future's narrow columns. Text that does not fit is
- * clipped to its slot and slowly ping-pongs between both ends, with a short
- * pause at each edge. Outside a Future render pass these helpers deliberately
- * preserve the normal ClickGUI's original, unclipped text placement.
- */
+/** Clip long labels to their assigned width and scroll between both ends. */
 public final class ScrollingText {
 	private static final long EDGE_PAUSE_MS = 700L;
 	private static final double PIXELS_PER_SECOND = 24.0;
-	private static int futureRenderDepth;
 
 	private ScrollingText() {
-	}
-
-	public static void beginFutureRender() {
-		futureRenderDepth++;
-	}
-
-	public static void endFutureRender() {
-		futureRenderDepth = Math.max(0, futureRenderDepth - 1);
 	}
 
 	public static void draw(GuiGraphicsExtractor g, String text, int x, int y, int availableWidth, int color) {
 		if (text == null || text.isEmpty() || availableWidth <= 0) return;
 		int textWidth = Render2D.width(text);
-		if (futureRenderDepth == 0 || textWidth <= availableWidth) {
+		if (textWidth <= availableWidth) {
 			Render2D.textNoShadow(g, text, x, y, color);
 			return;
 		}
@@ -42,7 +28,7 @@ public final class ScrollingText {
 	public static void drawRight(GuiGraphicsExtractor g, String text, int x, int y, int availableWidth, int color) {
 		if (text == null || text.isEmpty() || availableWidth <= 0) return;
 		int textWidth = Render2D.width(text);
-		if (futureRenderDepth == 0 || textWidth <= availableWidth) {
+		if (textWidth <= availableWidth) {
 			Render2D.textNoShadow(g, text, x + availableWidth - textWidth, y, color);
 			return;
 		}
@@ -52,7 +38,7 @@ public final class ScrollingText {
 	public static void drawCentered(GuiGraphicsExtractor g, String text, int x, int y, int availableWidth, int color) {
 		if (text == null || text.isEmpty() || availableWidth <= 0) return;
 		int textWidth = Render2D.width(text);
-		if (futureRenderDepth == 0 || textWidth <= availableWidth) {
+		if (textWidth <= availableWidth) {
 			Render2D.textNoShadow(g, text, x + (availableWidth - textWidth) / 2, y, color);
 			return;
 		}

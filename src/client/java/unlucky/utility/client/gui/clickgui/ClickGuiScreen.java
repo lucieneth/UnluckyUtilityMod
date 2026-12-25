@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.client.gui.GuiPipeline;
@@ -27,9 +26,7 @@ import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.Animation;
 import unlucky.utility.client.util.ColorUtil;
-import unlucky.utility.client.util.Easing;
 import unlucky.utility.client.util.Render2D;
 import unlucky.utility.client.util.Keys;
 import unlucky.utility.client.ui.TextBox;
@@ -39,7 +36,7 @@ import unlucky.utility.client.ui.TextBox;
  * sidebar on the left (search cell + category cells) and two columns of module
  * group boxes. Hovering a module title shows its description.
  */
-public class ClickGuiScreen extends Screen implements BlursBackground {
+public class ClickGuiScreen extends SettingsScreen implements BlursBackground {
 	/** Opens the selected renderer while keeping Skeet as the compatibility default. */
 	public static Screen create(Screen parent) {
 		ThemeModule theme = UnluckyClient.INSTANCE.modules.get(ThemeModule.class);
@@ -104,7 +101,8 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	/** Narrowest window that still fits one full-width column with its padding. */
 	private static final int MIN_W = SIDEBAR + 3 + COLUMN_W + 2 * PAD;
 	/** Shortest window that still shows the whole tab strip (search, categories, preview, seeds, chests). */
-	private static final int MIN_H = 10 + TAB_HEIGHT * (4 + Category.values().length) + 4;
+	private static final int MIN_H = 14 + 16 * (4 + Category.values().length);
+	private static final int TOOLBAR_SPACE = 32;
 	/** Preview tab: below this content width the model stacks above the boxes instead of beside them. */
 	private static final int PREVIEW_SIDE_W = 2 * COLUMN_W + 3 * PAD;
 	private static final int PREVIEW_STACKED_H = 150;
@@ -178,6 +176,21 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	private static final Map<Category, Integer> SCROLL = new EnumMap<>(Category.class);
 	private static int searchScroll;
 	private boolean draggingSearch;
+	private GroupBox detail;
+	private final SearchResults results = new SearchResults(this::openHit);
+
+	private void openHit(ModuleSearch.Hit hit) {
+		detail = new GroupBox(hit.module(), hit.setting());
+		int offset = detail.reveal(hit.setting());
+		searchScroll = Math.clamp(offset - flowHeightCache / 3, 0,
+				Math.max(0, detail.getHeight() + 2 * PAD - flowHeightCache));
+		contentHeightCache = detail.getHeight() + 2 * PAD;
+		wheel.jump(searchScroll);
+	}
+
+	private boolean listing() {
+		return searchActive && !SEARCH.text().isBlank() && !results.detail();
+	}
 
 	static {
 		SEARCH.onChange(() -> searchScroll = 0); // new query starts at the top
@@ -187,13 +200,16 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	private final List<GroupBox> allBoxes = new ArrayList<>();
 	private final List<GroupBox> previewBoxes = new ArrayList<>();
 	private final List<GroupBox> blockBoxes = new ArrayList<>();
-	private final Animation openAnim = new Animation(220, false, Easing.EXPO_OUT);
+	private final GuiMotion openAnim = new GuiMotion(115, 0);
+	private final GuiMotion.Scroll wheel = new GuiMotion.Scroll();
 	private int contentHeightCache;
 	/** Height of the scrolling flow area, as the renderer last measured it. */
 	private int flowHeightCache;
 	private String hoveredDescription;
-	/** Window-relative Y of the accent indicator; slides toward the active tab. */
-	private static float indicatorRel = Float.NaN;
+	/** Animate the tab index so window moves and resizes stay immediate. */
+	private final GuiMotion indicator = new GuiMotion(125);
+	private final GuiMotion[] tabHover = new GuiMotion[4 + Category.values().length];
+	private int lastTab = -1;
 
 	/** Screen to return to on close, or null to close to the game (the in-game default). */
 	private final net.minecraft.client.gui.screens.Screen parent;
@@ -206,7 +222,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	public ClickGuiScreen(net.minecraft.client.gui.screens.Screen parent) {
 		super(Component.literal("ClickGUI"));
 		this.parent = parent;
-		openAnim.setDirection(true);
+		Arrays.setAll(tabHover, i -> new GuiMotion(90, 0));
 		applyDefaultPage();
 	}
 
@@ -243,12 +259,12 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		if (zoomMode()) {
 			// the window keeps its shape here, so it is the magnification that has to fit
 			windowZoom = Math.clamp(windowZoom, MIN_ZOOM, Math.max(MIN_ZOOM,
-					Math.min((float) (width - 20) / BASE_W, (float) (height - 20) / BASE_H)));
+					Math.min((float) (width - 20) / BASE_W, (float) (height - TOOLBAR_SPACE - 4) / BASE_H)));
 		} else {
 			// clamp, don't reset: the size the user dragged the window to has to survive
 			// closing the GUI and any screen resize, exactly as the position does
 			reflowW = Math.clamp(reflowW, MIN_W, Math.max(width - 20, MIN_W));
-			reflowH = Math.clamp(reflowH, MIN_H, Math.max(height - 20, MIN_H));
+			reflowH = Math.clamp(reflowH, MIN_H, Math.max(height - TOOLBAR_SPACE - 4, MIN_H));
 			applyMode();
 		}
 		if (windowX == Integer.MIN_VALUE) {
@@ -256,7 +272,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			windowY = (height - screenHeight()) / 2;
 		}
 		windowX = Math.clamp(windowX, 0, Math.max(width - screenWidth(), 0));
-		windowY = Math.clamp(windowY, 0, Math.max(height - screenHeight(), 0));
+		windowY = fitY(windowY);
 
 		tabs.clear();
 		allBoxes.clear();
@@ -305,18 +321,23 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			windowHeight = BASE_H;
 		} else {
 			windowWidth = reflowW;
-			windowHeight = reflowH;
+			windowHeight = Math.min(reflowH, Math.max(130, height - TOOLBAR_SPACE - 4));
 		}
 		// Switching mode changes the footprint under a window that is already placed, so it
 		// has to be re-seated here as well as in init — otherwise going from a small Reflow
 		// window to a 3x zoom leaves half the frame off the edge until the GUI is reopened.
 		if (windowX != Integer.MIN_VALUE) {
 			windowX = Math.clamp(windowX, 0, Math.max(width - screenWidth(), 0));
-			windowY = Math.clamp(windowY, 0, Math.max(height - screenHeight(), 0));
+			windowY = fitY(windowY);
 		}
 	}
 
-	/** The window's footprint on screen, which is what has to fit and be clamped. */
+	/** Reserve room above the frame for the unscaled toolbar. */
+	private int fitY(int desired) {
+		int bottom = Math.max(0, height - screenHeight() - 2);
+		return Math.clamp(desired, Math.min(TOOLBAR_SPACE, bottom), bottom);
+	}
+
 	private int screenWidth() {
 		return Math.round(windowWidth * zoom());
 	}
@@ -356,20 +377,9 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			return previewBlocks ? blockBoxes : previewBoxes;
 		}
 		if (searchActive) {
-			String query = SEARCH.text().toLowerCase(Locale.ROOT).trim();
-			if (query.isEmpty()) {
-				return allBoxes;
-			}
-			List<GroupBox> result = new ArrayList<>();
-			for (GroupBox box : allBoxes) {
-				Module module = box.getModule();
-				if (module.getName().toLowerCase(Locale.ROOT).contains(query)
-						|| module.getCategory().displayName().toLowerCase(Locale.ROOT).contains(query)
-						|| module.getDescription().toLowerCase(Locale.ROOT).contains(query)) {
-					result.add(box);
-				}
-			}
-			return result;
+			results.update(SEARCH.text());
+			if (SEARCH.text().isBlank()) return allBoxes;
+			return results.detail() ? List.of(detail) : List.of();
 		}
 		return tabs.get(activeTab);
 	}
@@ -393,13 +403,14 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
+		GuiMotion.beginFrame();
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
 		float a = g.partialTicks();
 		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
 			FrameBlur.claim(g);
 		}
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), (int) (0x50 * openAnim.value()) << 24);
+		g.fill(0, 0, g.guiWidth(), g.guiHeight(), (int) (0x50 * openAnim.toward(1)) << 24);
 	}
 
 	@Override
@@ -415,7 +426,6 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		int screenY = mouseY;
 		mouseX = (int) Math.round(toLocalX(mouseX));
 		mouseY = (int) Math.round(toLocalY(mouseY));
-		float open = openAnim.value();
 		var pose = g.pose();
 		pose.pushMatrix();
 		float zoom = zoom();
@@ -424,10 +434,6 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			pose.scale(zoom, zoom);
 			pose.translate(-windowX, -windowY);
 		}
-		float scale = 0.92f + 0.08f * open;
-		pose.translate(windowX + windowWidth / 2.0f, windowY + windowHeight / 2.0f);
-		pose.scale(scale, scale);
-		pose.translate(-(windowX + windowWidth / 2.0f), -(windowY + windowHeight / 2.0f));
 
 		// skeet-style frame: 2px dark-navy outer border + a 1px inner bevel highlight
 		// gives the window real depth against the world (not a flat black outline)
@@ -447,13 +453,14 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		Render2D.rect(g, windowX + 1, windowY + 3, windowWidth - 2, 1, Theme.borderDark);
 
 		// search cell, then the category cells
+		int tabIndex = 0;
 		int tabY = sidebarTop + 6;
 		boolean searchHover = Render2D.hovered(mouseX, mouseY, windowX + 1, tabY, SIDEBAR, tabHeight());
 		if (searchActive) {
 			drawActiveTab(g, tabY);
 		}
 		drawSearchIcon(g, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2,
-				searchActive ? Theme.text : (searchHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
+				tabColor(tabIndex++, searchActive, searchHover));
 		tabY += tabHeight();
 
 		for (Category category : Category.values()) {
@@ -462,7 +469,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			if (active) {
 				drawActiveTab(g, tabY);
 			}
-			int iconColor = active ? Theme.text : (hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258);
+			int iconColor = tabColor(tabIndex++, active, hover);
 			drawCategoryIcon(g, category, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, iconColor);
 			if (hover) {
 				hoveredDescription = category.displayName();
@@ -476,7 +483,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			drawActiveTab(g, tabY);
 		}
 		drawIcon(g, ICON_PREVIEW, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, TAB_ICON,
-				previewActive ? Theme.text : (previewHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
+				tabColor(tabIndex++, previewActive, previewHover));
 		if (previewHover) {
 			hoveredDescription = "Preview";
 		}
@@ -488,7 +495,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			drawActiveTab(g, tabY);
 		}
 		drawIcon(g, ICON_SEEDS, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, TAB_ICON,
-				seedsActive ? Theme.text : (seedsHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
+				tabColor(tabIndex++, seedsActive, seedsHover));
 		if (seedsHover) {
 			hoveredDescription = "Seed Finder";
 		}
@@ -500,7 +507,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			drawActiveTab(g, tabY);
 		}
 		drawIcon(g, ICON_CHESTS, windowX + 1 + SIDEBAR / 2, tabY + tabHeight() / 2, TAB_ICON,
-				chestsActive ? Theme.text : (chestsHover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : 0xFF525258));
+				tabColor(tabIndex, chestsActive, chestsHover));
 		if (chestsHover) {
 			hoveredDescription = "Chests";
 		}
@@ -509,16 +516,15 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		// cell, or the current category). Tracked window-relative so dragging the
 		// window doesn't make it lag behind the tabs.
 		int searchCellY = sidebarTop + 6;
-		int activeCellY = chestsActive ? searchCellY + tabHeight() * (3 + Category.values().length)
-				: seedsActive ? searchCellY + tabHeight() * (2 + Category.values().length)
-				: previewActive ? searchCellY + tabHeight() * (1 + Category.values().length)
-				: searchActive ? searchCellY : searchCellY + tabHeight() * (1 + activeTab.ordinal());
-		float indicatorTarget = activeCellY - windowY;
-		if (Float.isNaN(indicatorRel)) {
-			indicatorRel = indicatorTarget;
+		int tab = chestsActive ? 3 + Category.values().length
+				: seedsActive ? 2 + Category.values().length
+				: previewActive ? 1 + Category.values().length
+				: searchActive ? 0 : 1 + activeTab.ordinal();
+		if (lastTab != tab) {
+			lastTab = tab;
+			wheel.jump(activeScroll());
 		}
-		indicatorRel += (indicatorTarget - indicatorRel) * 0.3f;
-		int indY = windowY + Math.round(indicatorRel);
+		int indY = searchCellY + Math.round(indicator.toward(tab) * tabHeight());
 		Render2D.verticalGradient(g, windowX + 1 + SIDEBAR - 2, indY + 8, 2, tabHeight() - 16,
 				Theme.flowingAccent(0.0f), Theme.flowingAccent(0.5f));
 
@@ -534,6 +540,10 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 
 		int flowTop = contentTop;
 		if (searchActive) {
+			results.update(SEARCH.text());
+			if (Render2D.hovered(mouseX, mouseY, searchFieldX(), searchFieldY(), searchFieldW(), SEARCH_FIELD_HEIGHT)) {
+				hoveredDescription = results.fieldHint(searchFieldX() + searchFieldW() - 2, mouseX);
+			}
 			drawSearchField(g, contentX + PAD, contentTop + 4, contentWidth - 2 * PAD);
 			flowTop = contentTop + SEARCH_FIELD_HEIGHT + 4;
 		} else if (previewActive) {
@@ -564,14 +574,20 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			CHEST_PANEL.render(g, contentX + PAD, contentTop + PAD, contentWidth - 2 * PAD,
 					contentBottom - contentTop - 2 * PAD, mouseX, mouseY, Theme.accent1);
 			contentHeightCache = 0;
+		} else if (listing()) {
+			String resultHint = results.draw(g, flowX + PAD, flowTop + 1,
+					flowWidth - 2 * PAD, flowHeight - 1, mouseX, mouseY, false);
+			if (resultHint != null) hoveredDescription = resultHint;
+			contentHeightCache = 0;
 		} else if (boxes.isEmpty()) {
 			String empty = searchActive ? "No matches" : "No modules here yet";
 			Render2D.textNoShadow(g, empty, contentX + (contentWidth - Render2D.width(empty)) / 2,
 					flowTop + flowHeight / 2 - 4, Theme.textDim);
 			contentHeightCache = 0;
 		} else {
-			int scroll = Math.clamp(activeScroll(), 0, maxScroll());
-			int columns = columnsFor(flowWidth);
+			if (wheel.target() != activeScroll()) wheel.jump(activeScroll());
+			int scroll = wheel.display(maxScroll());
+			int columns = searchActive && results.detail() ? 1 : columnsFor(flowWidth);
 			// whatever width the columns don't use is shared out between the gutters,
 			// so the grid stays centred instead of leaving one ragged strip on the right
 			int gutter = PAD + (flowWidth - columns * COLUMN_W - (columns + 1) * PAD) / (columns + 1);
@@ -592,7 +608,9 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 				int boxX = flowX + gutter + column * (COLUMN_W + gutter);
 				box.setBounds(boxX, columnY[column], COLUMN_W);
 				box.render(g, mouseX, mouseY);
-				if (box.titleHovered(mouseX, mouseY)) {
+				if (mouseY >= flowTop && mouseY < contentBottom && box.hint() != null) {
+					hoveredDescription = box.hint();
+				} else if (mouseY >= flowTop && mouseY < contentBottom && box.titleHovered(mouseX, mouseY)) {
 					hoveredDescription = box.getModule().getDescription();
 				}
 				columnY[column] += box.getHeight() + PAD;
@@ -640,6 +658,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		ItemPickerPopup.render(g, screenX, screenY);
 		BrewQueuePopup.render(g, screenX, screenY);
 		PatternPopup.render(g, screenX, screenY);
+		drawNotice(g);
 		AreaPopup.render(g, screenX, screenY);
 	}
 
@@ -667,6 +686,12 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 					rainbow ? ColorUtil.hsb(t, 0.6f, 0.92f, 255)
 							: Theme.accent(t < 0.5f ? t * 2.0f : (1.0f - t) * 2.0f));
 		}
+	}
+
+	private int tabColor(int index, boolean active, boolean hovered) {
+		float over = tabHover[index].toward(hovered);
+		if (active) return Theme.text;
+		return ColorUtil.lerp(0xFF525258, ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f), over);
 	}
 
 	/** The selected tab cell: lighter body + skeet hatching + top/bottom border edges. */
@@ -728,7 +753,11 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	private void drawSearchField(GuiGraphicsExtractor g, int x, int y, int w) {
 		Render2D.rect(g, x - 1, y - 1, w + 2, SEARCH_FIELD_HEIGHT + 2, Theme.borderDark);
 		Render2D.rect(g, x, y, w, SEARCH_FIELD_HEIGHT, Theme.surface);
-		SEARCH.render(g, x + 4, y + 4, w - 8, true, "Search modules...");
+		int back = results.detail() ? 39 : 0;
+		int tabs = results.drawTabs(g, x + w - 2, y + 4);
+		SEARCH.render(g, x + 4, y + 4, w - 8 - back - tabs, true,
+				w - tabs < 140 ? "Search..." : "Search settings or @filter");
+		if (back > 0) Render2D.textNoShadow(g, "< Back", x + w - back, y + 4, Theme.accent1);
 	}
 
 	// field geometry mirrored from extractRenderState's content-region math, so
@@ -756,10 +785,12 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	private void drawTooltip(GuiGraphicsExtractor g, String text, int mouseX, int mouseY) {
 		int w = Render2D.width(text);
 		int tx = mouseX + 10;
-		int ty = mouseY - 4;
+		int ty = mouseY < 26 ? mouseY + 13 : mouseY - 22;
 		if (tx + w + 6 > g.guiWidth()) {
 			tx = mouseX - w - 12;
 		}
+		tx = Math.clamp(tx, 3, Math.max(3, g.guiWidth() - w - 3));
+		ty = Math.clamp(ty, 3, Math.max(3, g.guiHeight() - 12));
 		Render2D.rect(g, tx - 3, ty - 3, w + 6, 15, Theme.panel);
 		g.outline(tx - 3, ty - 3, w + 6, 15, Theme.border);
 		Render2D.textNoShadow(g, text, tx, ty, Theme.text);
@@ -779,7 +810,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	protected boolean scroll(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (BlockPickerPopup.mouseScrolled(scrollY, height)) {
 			return true;
 		}
@@ -802,17 +833,22 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			CHEST_PANEL.mouseScrolled(toLocalX(mouseX), toLocalY(mouseY), scrollY);
 			return true;
 		}
+		if (listing()) {
+			results.scroll(scrollY);
+			return true;
+		}
 		for (GroupBox box : activeBoxes()) {
 			if (box.mouseScrolled(toLocalX(mouseX), toLocalY(mouseY), scrollY)) {
 				return true;
 			}
 		}
-		setActiveScroll(activeScroll() - (int) (scrollY * 24));
+		if (wheel.target() != activeScroll()) wheel.jump(activeScroll());
+		setActiveScroll(wheel.move(-(int) (scrollY * 24), maxScroll()));
 		return true;
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+	protected boolean click(MouseButtonEvent event, boolean doubleClick) {
 		applyMode();
 		// sx/sy address the unscaled surfaces — the popups and the toolbar; mx/my address
 		// everything inside the frame, which zoom moves out from under the cursor
@@ -919,15 +955,29 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		}
 		if (searchActive && event.button() == InputConstants.MOUSE_BUTTON_LEFT
 				&& Render2D.hovered(mx, my, searchFieldX(), searchFieldY(), searchFieldW(), SEARCH_FIELD_HEIGHT)) {
+			if (results.detail() && mx >= searchFieldX() + searchFieldW() - 40) {
+				results.back();
+				return true;
+			}
+			if (results.clickTab(SEARCH, searchFieldX() + searchFieldW() - 2, mx)) {
+				searchScroll = 0;
+				return true;
+			}
 			SEARCH.click(mx - (searchFieldX() + 4));
 			draggingSearch = true;
 			return true;
 		}
 
-		// content
-		for (GroupBox box : activeBoxes()) {
-			if (box.mouseClicked(mx, my, event.button())) {
-				return true;
+		// Do not dispatch to a clipped row behind the search field.
+		int top = windowY + 3 + (searchActive || previewActive ? SEARCH_FIELD_HEIGHT + 4 : 0);
+		if (my >= top && my < windowY + windowHeight - 1 && listing()
+				&& mx >= searchFieldX() && mx < searchFieldX() + searchFieldW()) {
+			results.click(searchFieldX(), top + 1, searchFieldW(), mx, my, event.button(), false);
+			return true;
+		}
+		if (my >= top && my < windowY + windowHeight - 1) {
+			for (GroupBox box : activeBoxes()) {
+				if (box.mouseClicked(mx, my, event.button())) return true;
 			}
 		}
 
@@ -939,11 +989,11 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			dragOffsetY = (int) sy - windowY;
 			return true;
 		}
-		return super.mouseClicked(event, doubleClick);
+		return false;
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+	protected boolean drag(MouseButtonEvent event, double dx, double dy) {
 		applyMode();
 		double sx = event.x();
 		double sy = event.y();
@@ -978,7 +1028,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		}
 		if (draggingWindow) {
 			windowX = Math.clamp((int) sx - dragOffsetX, 0, Math.max(width - screenWidth(), 0));
-			windowY = Math.clamp((int) sy - dragOffsetY, 0, Math.max(height - screenHeight(), 0));
+			windowY = fitY((int) sy - dragOffsetY);
 			return true;
 		}
 		if (SEED_PANEL.mouseDragged(toLocalX(sx), toLocalY(sy))) {
@@ -996,7 +1046,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
+	protected boolean release(MouseButtonEvent event) {
 		BlockPickerPopup.mouseReleased();
 		MobPickerPopup.mouseReleased();
 		ItemPickerPopup.mouseReleased();
@@ -1013,11 +1063,11 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		for (GroupBox box : activeBoxes()) {
 			box.mouseReleased();
 		}
-		return super.mouseReleased(event);
+		return false;
 	}
 
 	@Override
-	public boolean charTyped(CharacterEvent event) {
+	protected boolean type(CharacterEvent event) {
 		if (BlockPickerPopup.isOpen()) {
 			return BlockPickerPopup.charTyped(event);
 		}
@@ -1046,7 +1096,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 		if (chestsActive && CHEST_PANEL.charTyped(event)) {
 			return true;
 		}
-		return super.charTyped(event);
+		return false;
 	}
 
 	/**
@@ -1068,7 +1118,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent event) {
+	protected boolean key(KeyEvent event) {
 		if (BlockPickerPopup.isOpen()) {
 			// its search field owns the keyboard while it's up
 			if (BlockPickerPopup.keyPressed(event)) {
@@ -1137,6 +1187,8 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			return true;
 		}
 		if (searchActive) {
+			results.update(SEARCH.text());
+			if (results.key(event.key())) return true;
 			if (SEARCH.keyPressed(event)) {
 				return true;
 			}
@@ -1151,7 +1203,7 @@ public class ClickGuiScreen extends Screen implements BlursBackground {
 			onClose();
 			return true;
 		}
-		return super.keyPressed(event);
+		return false;
 	}
 
 	@Override

@@ -173,18 +173,22 @@ public final class HudManager {
 	}
 
 	public void render(GuiGraphicsExtractor g, boolean editing) {
+		render(g, editing, widgets);
+	}
+
+	void render(GuiGraphicsExtractor g, boolean editing, List<HudWidget> visible) {
 		if (!editing && !UnluckyClient.INSTANCE.modules.get(HudModule.class).isEnabled()) {
 			return;
 		}
 		long start = PerfDebug.ENABLED ? PerfDebug.begin() : 0L;
 		applyAvoidance(g, editing);
-		for (HudWidget widget : widgets) {
+		for (HudWidget widget : visible) {
 			widget.prepareFrame(g.guiWidth(), g.guiHeight(), editing);
 		}
 		if (PerfDebug.ENABLED) {
 			PerfDebug.end("hud.avoidance", start);
 		}
-		List<HudWidget> blurred = widgets.stream()
+		List<HudWidget> blurred = visible.stream()
 				.filter(w -> w.preparedVisible(editing) && w.usesBlurBackground())
 				.toList();
 		// A frame has exactly one blur in it. We extract before the screen does, so taking
@@ -201,7 +205,7 @@ public final class HudManager {
 						w.visualLeft(), w.visualTop(), w.visualWidth(), w.visualHeight());
 			}
 		}
-		for (HudWidget widget : widgets) {
+		for (HudWidget widget : visible) {
 			// Invisible widgets still receive a cheap render call so fade/slide/scale
 			// animations can complete; HudWidget returns before drawing at zero progress.
 			if (PerfDebug.ENABLED) {

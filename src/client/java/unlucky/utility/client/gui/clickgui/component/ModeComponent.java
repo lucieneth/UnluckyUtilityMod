@@ -5,11 +5,10 @@ import java.util.List;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
 import unlucky.utility.client.settings.ModeSetting;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.Animation;
 import unlucky.utility.client.util.ColorUtil;
-import unlucky.utility.client.util.Easing;
 import unlucky.utility.client.util.Render2D;
 
 /**
@@ -27,7 +26,7 @@ public class ModeComponent extends GuiComponent {
 	private static ModeComponent openDropdown;
 
 	private final ModeSetting setting;
-	private final Animation expand = new Animation(150, false, Easing.CUBIC_OUT);
+	private final GuiMotion expand = new GuiMotion(120, 0);
 	private boolean open;
 	private int scroll; // index of the first visible option
 
@@ -49,20 +48,16 @@ public class ModeComponent extends GuiComponent {
 
 	@Override
 	public int getHeight() {
-		return HEIGHT + (int) (expand.value() * visibleRows() * OPTION_H);
+		return HEIGHT + (open ? visibleRows() * OPTION_H : 0);
 	}
 
-	// the animation, not the flag, so the box keeps its room while the list slides
-	// shut instead of snapping back and clipping the last few frames
 	@Override
 	public boolean isExpanded() {
-		return open || expand.value() > 0.0f;
+		return open;
 	}
 
 	@Override
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		expand.setDirection(open);
-
 		ScrollingText.draw(g, setting.getName(), x, y + 2, width, Theme.textDim);
 
 		int boxY = y + 12;
@@ -71,7 +66,7 @@ public class ModeComponent extends GuiComponent {
 		Render2D.rect(g, x - 1, boxY - 1, width + 2, boxHeight + 2, Theme.borderDark);
 		Render2D.rect(g, x, boxY, width, boxHeight, Theme.surface);
 		ScrollingText.draw(g, setting.label(), x + 4, boxY + 2, width - 16,
-				headerHover ? Theme.text : Theme.textDim);
+				ColorUtil.lerp(Theme.textDim, Theme.text, hoverAmount(headerHover)));
 		Render2D.textNoShadow(g, isDropdown() ? (open ? "^" : "v") : "»", x + width - 9, boxY + 2, Theme.textDim);
 
 		int extra = getHeight() - HEIGHT;
@@ -105,6 +100,7 @@ public class ModeComponent extends GuiComponent {
 			Render2D.rect(g, x + width - 2, listTop, 2, trackH, Theme.borderDark);
 			Render2D.rect(g, x + width - 2, thumbY, 2, thumbH, ClickGuiPalette.accent1());
 		}
+		expand.reveal(g, x, listTop, width, extra);
 		g.disableScissor();
 	}
 
@@ -155,6 +151,7 @@ public class ModeComponent extends GuiComponent {
 				openDropdown.open = false;
 			}
 			openDropdown = this;
+			expand.snap(1);
 			// scroll so the current selection is visible
 			scroll = Math.clamp(setting.index(), 0, maxScroll());
 		} else if (openDropdown == this) {

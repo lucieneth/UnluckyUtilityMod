@@ -107,6 +107,10 @@ dependencies {
 processResources {
 	def version = project.version
 	inputs.property "version", version
+	from('changelogs') {
+		include '*.md'
+		into 'unlucky-changelogs'
+	}
 
 	filesMatching("fabric.mod.json") {
 		expand "version": version

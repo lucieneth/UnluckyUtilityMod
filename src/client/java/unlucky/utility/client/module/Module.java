@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.platform.InputConstants;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.settings.BooleanSetting;
+import unlucky.utility.client.settings.KeybindSetting;
 import unlucky.utility.client.settings.Setting;
 import unlucky.utility.client.util.Keys;
 
@@ -19,7 +20,8 @@ public abstract class Module {
 	private final BooleanSetting hidden = new BooleanSetting("Hidden",
 			"Run without showing up in the ArrayList.", false);
 	private boolean enabled;
-	private int keyBind;
+	private final KeybindSetting keyBind;
+	private boolean favorite;
 
 	protected Module(String name, String description, Category category, ServerVisibility visibility) {
 		this(name, description, category, visibility, Keys.NONE);
@@ -31,7 +33,7 @@ public abstract class Module {
 		this.description = description;
 		this.category = category;
 		this.visibility = visibility;
-		this.keyBind = defaultKey;
+		this.keyBind = new KeybindSetting("Bind", "Module hotkey", defaultKey);
 	}
 
 	protected static Minecraft mc() {
@@ -144,11 +146,31 @@ public abstract class Module {
 	}
 
 	public int getKeyBind() {
-		return keyBind;
+		return keyBind.get();
 	}
 
 	public void setKeyBind(int keyBind) {
-		this.keyBind = keyBind;
+		this.keyBind.set(keyBind);
+	}
+
+	public KeybindSetting bindSetting() { return keyBind; }
+	public boolean isFavorite() { return favorite; }
+	public void setFavorite(boolean favorite) { this.favorite = favorite; }
+
+	public boolean modified() {
+		if (keyBind.modified()) return true;
+		for (Setting<?> setting : settings) {
+			if (setting.editable() && setting.modified()) return true;
+		}
+		return false;
+	}
+
+	/** Reset preferences without starting, stopping or triggering the module. */
+	public void resetSettings() {
+		keyBind.reset();
+		for (Setting<?> setting : settings) {
+			if (setting.editable()) setting.reset();
+		}
 	}
 
 	public void toggle() {

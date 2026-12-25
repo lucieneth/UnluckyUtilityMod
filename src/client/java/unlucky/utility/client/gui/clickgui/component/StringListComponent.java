@@ -8,7 +8,6 @@ import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.settings.StringListSetting;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.Render2D;
 
 /** Compact semicolon-delimited editor for an ordered {@link StringListSetting}. */
@@ -18,6 +17,8 @@ public class StringListComponent extends GuiComponent {
 	private final TextBox box = new TextBox();
 	private boolean focused;
 	private boolean draggingText;
+
+	@Override protected void onRestore() { focused = draggingText = false; }
 
 	public StringListComponent(StringListSetting setting) {
 		this.setting = setting;
@@ -29,9 +30,9 @@ public class StringListComponent extends GuiComponent {
 	@Override
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		if (!focused) box.setText(setting.editorText());
-		boolean hover = hovered(mouseX, mouseY);
+		float hover = hoverAmount(hovered(mouseX, mouseY));
 		ScrollingText.draw(g, setting.getName(), x, y + 2, width / 2 - 3,
-				hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim);
+				labelColor(0, hover));
 		int fieldX = x + width / 2;
 		int fieldW = width - width / 2;
 		Render2D.rect(g, fieldX, y + 1, fieldW, ROW - 2, Theme.surface);

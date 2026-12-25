@@ -8,7 +8,6 @@ import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.settings.StringSetting;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.Render2D;
 
 /**
@@ -23,6 +22,8 @@ public class StringComponent extends GuiComponent {
 	private final TextBox box = new TextBox();
 	private boolean focused;
 	private boolean draggingText;
+
+	@Override protected void onRestore() { focused = draggingText = false; }
 
 	public StringComponent(StringSetting setting) {
 		this.setting = setting;
@@ -39,9 +40,9 @@ public class StringComponent extends GuiComponent {
 		if (!focused) {
 			box.setText(setting.get()); // stay synced with external changes while idle
 		}
-		boolean hover = hovered(mouseX, mouseY);
+		float hover = hoverAmount(hovered(mouseX, mouseY));
 		ScrollingText.draw(g, setting.getName(), x, y + 2, width / 2 - 3,
-				hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim);
+				labelColor(0, hover));
 
 		int fieldX = x + width / 2;
 		int fieldW = width - width / 2;

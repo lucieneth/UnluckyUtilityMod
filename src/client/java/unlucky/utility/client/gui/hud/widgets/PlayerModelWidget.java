@@ -11,8 +11,6 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import unlucky.utility.client.gui.hud.HudManager;
 import unlucky.utility.client.gui.hud.HudWidget;
 import unlucky.utility.client.settings.BooleanSetting;
@@ -45,7 +43,6 @@ public class PlayerModelWidget extends HudWidget {
 
 	private static final int WIDTH = 46;
 	private static final int HEIGHT = 72;
-	private static final Quaternionf FLIP = new Quaternionf().rotateZ((float) Math.PI);
 
 	/** Whether the last frame's pose was lying down, which turns the box landscape like the inventory's flier. */
 	private boolean lying;
@@ -201,7 +198,7 @@ public class PlayerModelWidget extends HudWidget {
 		if (fit.centerY() < 0.0f) {
 			cropLift = -cropLift; // diving head first: the head is at the bottom
 		}
-		g.entity(state, renderScale, new Vector3f(0.0f, fit.centerY() - cropLift, 0.0f), FLIP, null, x0, y0, x1, y1);
+		HudEntity.drawState(g, state, renderScale, fit.centerY() - cropLift, x0, y0, x1, y1);
 		return lyingDown;
 	}
 

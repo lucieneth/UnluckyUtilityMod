@@ -3,11 +3,10 @@ package unlucky.utility.client.gui.clickgui.component;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
 import unlucky.utility.client.settings.ToggleGroupSetting;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.Animation;
 import unlucky.utility.client.util.ColorUtil;
-import unlucky.utility.client.util.Easing;
 import unlucky.utility.client.util.Render2D;
 
 /**
@@ -23,11 +22,11 @@ public class ToggleGroupComponent extends GuiComponent {
 	private static final int MARKER_ZONE = 12;
 
 	private final ToggleGroupSetting setting;
-	private final Animation check;
+	private final GuiMotion markerMotion = new GuiMotion(90);
+	private final GuiMotion check = new GuiMotion(105);
 
 	public ToggleGroupComponent(ToggleGroupSetting setting) {
 		this.setting = setting;
-		this.check = new Animation(160, setting.get(), Easing.QUAD_OUT);
 	}
 
 	@Override
@@ -37,21 +36,20 @@ public class ToggleGroupComponent extends GuiComponent {
 
 	@Override
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		check.setDirection(setting.get());
-		boolean hover = hovered(mouseX, mouseY);
-		boolean overMarker = hover && mouseX >= x + width - MARKER_ZONE;
+		float active = check.toward(setting.get());
+		boolean over = hovered(mouseX, mouseY);
+		float hover = hoverAmount(over);
+		float marker = markerMotion.toward(setting.isExpanded() || (over && mouseX >= x + width - MARKER_ZONE));
 
-		Render2D.checkbox(g, x, y + 2, 8, check.value(),
+		Render2D.checkbox(g, x, y + 2, 8, active,
 				ClickGuiPalette.accent2(), ClickGuiPalette.accent1());
-		int labelColor = setting.get()
-				? Theme.text
-				: (hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim);
+		int labelColor = labelColor(active, hover);
 		ScrollingText.draw(g, setting.getName(), x + 12, y + 2, width - 12 - MARKER_ZONE, labelColor);
 
 		// trailing dots only: the rows that appear underneath already say it is open
 		String dots = "...";
 		Render2D.textNoShadow(g, dots, x + width - Render2D.width(dots), y + 2,
-				ColorUtil.withAlpha(Theme.textDim, overMarker || setting.isExpanded() ? 255 : 140));
+				ColorUtil.withAlpha(Theme.textDim, 140 + Math.round(115 * marker)));
 	}
 
 	@Override

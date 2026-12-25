@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.render.ItemPhysics;
 import unlucky.utility.client.util.ItemPhysicsData;
+import unlucky.utility.client.util.PerformanceMonitor;
 import com.mojang.math.Axis;
 
 /**
@@ -38,7 +39,9 @@ public class ItemEntityRendererMixin {
 			ItemEntityRenderState state) {
 		ItemPhysics module = UnluckyClient.INSTANCE.modules.get(ItemPhysics.class);
 		if (module.isEnabled()) {
+			long start = PerformanceMonitor.beginRender();
 			poseStack.translate(x, module.lift((ItemPhysicsData) state, y), z);
+			PerformanceMonitor.endRender(module.getName(), start);
 		} else {
 			poseStack.translate(x, y, z);
 		}
@@ -52,7 +55,9 @@ public class ItemEntityRendererMixin {
 		// quaternion first; ours still is one, so only the vanilla branch changes shape.
 		ItemPhysics module = UnluckyClient.INSTANCE.modules.get(ItemPhysics.class);
 		if (module.isEnabled()) {
+			long start = PerformanceMonitor.beginRender();
 			poseStack.rotate(module.rotation((ItemPhysicsData) state, state.ageInTicks));
+			PerformanceMonitor.endRender(module.getName(), start);
 		} else {
 			poseStack.rotate(axis, vanillaSpin);
 		}

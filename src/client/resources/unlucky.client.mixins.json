@@ -38,6 +38,7 @@
     "EntityRenderDispatcherMixin",
     "EntityRendererMixin",
     "FishingHookMixin",
+    "FlowingFluidInvoker",
     "FluidRendererMixin",
     "FogRendererMixin",
     "FoodDataAccessor",

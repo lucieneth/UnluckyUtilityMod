@@ -53,6 +53,10 @@ public final class FutureClickGuiToolbar {
 		return Math.max(2, (screenHeight - height()) / 2);
 	}
 
+	static FuturePanelLayout.Box bounds(int screenWidth, int screenHeight) {
+		return new FuturePanelLayout.Box(x(screenWidth), y(screenHeight), BAR_W, height());
+	}
+
 	/** Button beneath the cursor, or {@code -1} when it is outside the rail. */
 	public static int buttonAt(double mouseX, double mouseY, int screenWidth, int screenHeight) {
 		int x = x(screenWidth);

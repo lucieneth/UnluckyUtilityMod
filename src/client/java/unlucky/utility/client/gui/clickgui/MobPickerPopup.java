@@ -58,7 +58,7 @@ public final class MobPickerPopup {
 		return target != null;
 	}
 
-	public static void open(EntityListSetting setting, boolean hostile) {
+	public static void open(EntityListSetting setting, Boolean hostile) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) {
 			return;
@@ -74,7 +74,7 @@ public final class MobPickerPopup {
 				continue; // some types can't exist client-side; skip them
 			}
 			// hostile = implements Enemy (covers ghasts, slimes, the dragon...)
-			if (!(created instanceof Mob mob) || created instanceof Enemy != hostile) {
+			if (!(created instanceof Mob mob) || hostile != null && created instanceof Enemy != hostile) {
 				continue;
 			}
 			// display-only entities never join the level, so no ID gets assigned —

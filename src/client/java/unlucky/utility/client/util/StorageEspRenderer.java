@@ -47,12 +47,16 @@ public final class StorageEspRenderer {
 		Vec3 camera = mc.gameRenderer.mainCamera().position();
 		RenderType type = RenderTypes.outline(ChamsRenderType.WHITE);
 
+		long start = PerformanceMonitor.beginRender();
 		for (Shader.Storage target : targets) {
 			emit(poseStack, collector, type, camera, target.box(), EspColors.plain(target.color()));
 		}
+		if (!targets.isEmpty()) PerformanceMonitor.endRender("Shader", start);
+		start = PerformanceMonitor.beginRender();
 		for (Shader.Storage target : found) {
 			emit(poseStack, collector, type, camera, target.box(), target.color());
 		}
+		if (!found.isEmpty()) PerformanceMonitor.endRender("ChestManager", start);
 	}
 
 	private static void emit(PoseStack poseStack, SubmitNodeCollector collector, RenderType type, Vec3 camera,

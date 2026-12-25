@@ -1,6 +1,10 @@
 package unlucky.utility.client.gui.hud;
 
-import net.minecraft.client.gui.GuiPipeline;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.google.gson.JsonObject;
+import unlucky.utility.client.config.ConfigManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -11,9 +15,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.BlursBackground;
 import unlucky.utility.client.gui.FrameBlur;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.gui.clickgui.ClickGuiToolbar;
+import unlucky.utility.client.gui.clickgui.component.ScrollingText;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiToolbar;
 import unlucky.utility.client.module.modules.client.ThemeModule;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
+import unlucky.utility.client.module.modules.hud.HudModule;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.Render2D;
@@ -23,42 +31,55 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 	/** 16x16 GUI sprite (mcmeta scaling "tile"): one white dot at (8,8), tinted at draw time. */
 	private static final net.minecraft.resources.Identifier GRID_SPRITE =
 			unlucky.utility.client.UnluckyClientMod.id("hud_grid");
-	private static final int POPUP_WIDTH = 180;
-	private static final int ROW_HEIGHT = 15;
-	private static final int SLIDER_W = 44;
-	private static final int PICKER_INSET = 4; // margin between the popup edge and the color picker body
-
 	private static final int PANEL_W = 132;
 	private static final int PANEL_H = 190;
 	private static final int PANEL_ROW = 12;
 	private static final int SAFE_COLOR = 0x305F9EFF;
 	private static final int ACTION_W = 48;
-	private static final int ACTION_CELL = 22;
-	private static final String[] ACTION_LABELS = {"L", "C", "R", "T", "M", "B", "Lock", "Hide", "Reset", "Preview", "Grid", "Guides", "Duplicate"};
+	private static final int ACTION_INNER = ACTION_W - 4;
+	private enum Action {
+		LEFT("L", "Align left"), CENTER("C", "Center horizontally"), RIGHT("R", "Align right"),
+		TOP("T", "Align top"), MIDDLE("M", "Center vertically"), BOTTOM("B", "Align bottom"),
+		LOCK("LK", "Lock or unlock selection"), HIDE("HI", "Hide selection"),
+		RESET("RS", "Reset position"), DUPLICATE("DP", "Duplicate widget"),
+		GROUP("G+", "Group  Ctrl+G"), UNGROUP("G-", "Ungroup  Ctrl+Shift+G"),
+		SPACE_X("H=", "Equal horizontal gaps"), SPACE_Y("V=", "Equal vertical gaps"),
+		COPY("CP", "Copy style  Ctrl+C"), PASTE("PS", "Paste style  Ctrl+V"),
+		UNDO("Z", "Undo  Ctrl+Z"), REDO("Y", "Redo  Ctrl+Y"),
+		GRID("#", "Placement grid"), GUIDES("GD", "Safe-area guides"),
+		PREVIEW("PV", "Sample data"), SIZE("SZ", "Resolution preview  R");
 
-	private HudWidget dragging;
-	private HudWidget selectedWidget;
+		final String label, tip;
+		Action(String label, String tip) { this.label = label; this.tip = tip; }
+	}
+	private static final List<Action> SINGLE = java.util.Arrays.stream(Action.values())
+			.filter(a -> a != Action.GROUP && a != Action.UNGROUP && a != Action.SPACE_X && a != Action.SPACE_Y).toList();
+	private static final List<Action> MULTI = java.util.Arrays.stream(Action.values())
+			.filter(a -> a != Action.RESET && a != Action.DUPLICATE).toList();
+
+	private final HudManager manager = UnluckyClient.INSTANCE.hud;
+	private final HudSelection selection = new HudSelection(manager);
+	private final HudHistory history = new HudHistory(manager, selection);
+	private HudSelection.Box dragging;
+	private HudWidget pressed;
+	private boolean moved, selecting, additive, toolsHidden;
+	private int selectX, selectY;
+	private JsonObject clipboard;
+	private String notice;
+	private long noticeUntil;
+	private HudResolutionPreview resolution;
 	private int dragOffsetX;
 	private int dragOffsetY;
 	private int snapGuideX = -1;
 	private int snapGuideY = -1;
 	private boolean previewData = true;
-	// right-click settings popup
-	private HudWidget settingsTarget;
-	private int popupX;
-	private int popupY;
-	private int popupScroll;
-	private unlucky.utility.client.settings.NumberSetting draggingNumber;
-	private unlucky.utility.client.settings.ColorSetting expandedColor; // color row showing the picker
-	private final unlucky.utility.client.ui.ColorPicker colorPicker = new unlucky.utility.client.ui.ColorPicker();
-	private unlucky.utility.client.settings.StringSetting focusedText; // text row being typed into
-	private final unlucky.utility.client.ui.TextBox textBox = new unlucky.utility.client.ui.TextBox();
-	private boolean draggingText;
-	private int textFieldTextX; // screen X of the focused field's text origin, for drag-selection
+	private HudSettingsPanel settings;
 	// mini panel listing every HUD widget: quick toggles + right-click settings
 	private static int panelX = Integer.MIN_VALUE; // remembered across opens
 	private static int panelY;
 	private static int panelScroll;
+	private final List<HudWidget> canvas = new ArrayList<>();
+	private boolean showAll, collapsed;
 	private boolean draggingPanel;
 	private int panelDragX;
 	private int panelDragY;
@@ -75,24 +96,13 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		if (widget == null) {
 			return;
 		}
-		selectedWidget = widget;
-		settingsTarget = widget;
-		popupX = 2;
-		popupY = 2;
-		popupScroll = 0;
-		expandedColor = null;
-		focusedText = null;
-		colorPicker.close();
+		selection.select(widget, false);
+		settings = new HudSettingsPanel(widget, 3, 3);
 	}
 
 	public HudEditorScreen(Screen parent) {
 		super(Component.literal("HUD Editor"));
 		this.parent = parent;
-		textBox.onChange(() -> {
-			if (focusedText != null) {
-				focusedText.set(textBox.text());
-			}
-		});
 	}
 
 	@Override
@@ -114,55 +124,80 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g) {
+		GuiMotion.beginFrame();
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
-		float a = g.partialTicks();
+		HudManager.setPreviewData(previewData);
+		if (resolution != null) {
+			resolution.render(g, manager);
+			return;
+		}
 		long perfStart = unlucky.utility.client.util.PerfDebug.ENABLED
 				? unlucky.utility.client.util.PerfDebug.begin() : 0L;
 		// subtle dot grid so positioning feels intentional — ONE tiled-sprite blit.
 		// Never draw this dot-by-dot with g.fill: each fill is its own render state
 		// in the 26.2 extract pipeline, and a full screen of dots (~1.6k at dev size,
 		// ~14k at 1440p scale 1) tanked the editor to 30 fps (done.md Phase 10).
-		var hud = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.hud.HudModule.class);
-		if (hud.editorGrid.get()) {
+		var hud = UnluckyClient.INSTANCE.modules.get(HudModule.class);
+		if (settings == null && hud.editorGrid.get()) {
 			g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, GRID_SPRITE,
 					0, 0, g.guiWidth(), g.guiHeight(), 0x20FFFFFF);
 		}
-		if (hud.editorSafeAreas.get()) {
+		if (settings == null && !toolsHidden && hud.editorSafeAreas.get()) {
 			drawSafeAreas(g);
 		}
 
-		HudManager.setPreviewData(previewData);
-		UnluckyClient.INSTANCE.hud.render(g, true);
-		if (previewData) drawPreviewNotification(g);
+		// Render, hit-test and box-select the same widgets in the same order.
+		canvas.clear();
+		if (settings != null) canvas.add(settings.widget());
+		else for (HudWidget widget : manager.widgets()) {
+			if (showAll || widget.isVisible()) canvas.add(widget);
+		}
+		manager.render(g, true, canvas);
+		if (settings == null && !toolsHidden && previewData && width >= 640) drawPreviewNotification(g);
 		if (snapGuideX >= 0) g.fill(snapGuideX, 0, snapGuideX + 1, g.guiHeight(), 0x905F9EFF);
 		if (snapGuideY >= 0) g.fill(0, snapGuideY, g.guiWidth(), snapGuideY + 1, 0x905F9EFF);
 
-		for (HudWidget widget : UnluckyClient.INSTANCE.hud.widgets()) {
+		for (HudWidget widget : canvas) {
 			boolean hovered = Render2D.hovered(mouseX, mouseY, widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
-			int outline = hovered || widget == dragging || widget == selectedWidget
-					? Theme.accent1
+			int outline = hovered || selection.members.contains(widget)
+					? ClickGuiPalette.accent1()
 					: ColorUtil.withAlpha(Theme.textDim, widget.isVisible() ? 120 : 45);
 			g.outline(widget.getX() - 2, widget.getY() - 2, widget.getWidth() + 4, widget.getHeight() + 4, outline);
 		}
 
-		String hint = "Drag widgets to move them — right-click for settings — hold Ctrl for precise placement";
-		Render2D.text(g, hint, (g.guiWidth() - Render2D.width(hint)) / 2, g.guiHeight() - 20, Theme.textDim);
-
-		drawPanel(g, mouseX, mouseY);
-		drawActionToolbar(g, mouseX, mouseY);
-		if (settingsTarget != null) {
-			drawPopup(g, mouseX, mouseY);
+		if (selecting) {
+			int x = Math.min(selectX, mouseX), y = Math.min(selectY, mouseY);
+			int w = Math.abs(mouseX - selectX), h = Math.abs(mouseY - selectY);
+			int accent = ClickGuiPalette.accent1();
+			Render2D.rect(g, x, y, w, h, ColorUtil.withAlpha(accent, 24));
+			g.outline(x, y, w, h, ColorUtil.withAlpha(accent, 175));
+		}
+		if (settings != null) {
+			settings.render(g, mouseX, mouseY);
+		} else if (!toolsHidden) {
+			drawPanel(g, mouseX, mouseY);
+			drawActionToolbar(g, mouseX, mouseY);
+		}
+		boolean message = System.nanoTime() < noticeUntil;
+		if (message || settings == null && !toolsHidden && dragging == null && !selecting) {
+			String hint = message ? notice : selection.members.size() > 1
+					? "Ctrl+G group   /   Ctrl+Shift+G split   /   Tab hide tools"
+					: "Shift+click select   /   Right-click settings   /   Tab hide tools";
+			int w = Math.min(width - 8, Render2D.width(hint) + 10);
+			int x = (width - w) / 2;
+			Render2D.rect(g, x, height - 17, w, 14, ColorUtil.withAlpha(Theme.window, 215));
+			ScrollingText.drawCentered(g, hint, x, height - 14, w, message ? Theme.text : Theme.textDim);
 		}
 
 		// shared top toolbar (HUD editor highlighted) so you can jump back to the ClickGUI
-		if (FutureClickGuiToolbar.isSelected()) {
+		if (settings == null && !toolsHidden && FutureClickGuiToolbar.isSelected()) {
 			String toolbarLabel = FutureClickGuiToolbar.draw(g, mouseX, mouseY, width, height,
 					FutureClickGuiToolbar.HUD_EDITOR);
 			if (toolbarLabel != null) {
 				FutureClickGuiToolbar.tooltip(g, toolbarLabel, mouseX, mouseY);
 			}
-		} else {
+		} else if (settings == null && !toolsHidden) {
 			String toolbarLabel = ClickGuiToolbar.draw(g, mouseX, mouseY, width, ClickGuiToolbar.HUD_EDITOR);
 			if (toolbarLabel != null) {
 				ClickGuiToolbar.tooltip(g, toolbarLabel, mouseX, mouseY);
@@ -198,113 +233,158 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 
 	private void drawPreviewNotification(GuiGraphicsExtractor g) {
 		int w = 142;
-		int x = Math.max(4, g.guiWidth() - w - 64);
+		int x = Math.max(4, actionX() - w - 6);
 		int y = 36;
 		Render2D.roundedRect(g, x, y, w, 30, 4, 0xD0101218);
-		g.outline(x, y, w, 30, ColorUtil.withAlpha(Theme.accent1, 130));
-		Render2D.text(g, "Unlucky Client", x + 8, y + 5, Theme.accent1);
+		g.outline(x, y, w, 30, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 130));
+		Render2D.text(g, "Unlucky Client", x + 8, y + 5, ClickGuiPalette.accent1());
 		Render2D.text(g, "Preview notification", x + 8, y + 16, Theme.text);
 	}
 
+	private void notice(String text) {
+		notice = text;
+		noticeUntil = System.nanoTime() + 1_300_000_000L;
+	}
+
+	private List<Action> actions() { return selection.members.size() > 1 ? MULTI : SINGLE; }
 	private int actionX() { return Math.max(2, width - ACTION_W - 34); }
 	private int actionY() { return Math.max(2, (height - actionHeight()) / 2); }
-	private int actionHeight() { return 18 + ((ACTION_LABELS.length + 1) / 2) * ACTION_CELL + 4; }
+	private int cellHeight() { return Math.clamp((height - 60) / 10, 12, 19); }
+	// Two rows of three alignment buttons, then pairs of related actions.
+	private int actionRows() { return 2 + (actions().size() - 6) / 2; }
+	private int actionHeight() { return 20 + actionRows() * cellHeight(); }
+
+	private boolean available(Action action) {
+		int count = selection.members.size();
+		return switch (action) {
+			case GRID, GUIDES, PREVIEW, SIZE -> true;
+			case UNDO -> history.canUndo();
+			case REDO -> history.canRedo();
+			case DUPLICATE -> count == 1 && manager.canDuplicate(selection.members.getFirst());
+			case GROUP -> count >= 2 && selection.members.stream().anyMatch(w -> w.editorGroup() == null
+					|| !w.editorGroup().equals(selection.members.getFirst().editorGroup()));
+			case UNGROUP -> selection.members.stream().anyMatch(w -> w.editorGroup() != null);
+			case SPACE_X, SPACE_Y -> count >= 3;
+			case COPY -> count == 1;
+			case PASTE -> count > 0 && clipboard != null;
+			case RESET -> count == 1 && !selection.members.getFirst().isLayoutLocked();
+			default -> count > 0;
+		};
+	}
 
 	private void drawActionToolbar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		int x = actionX();
-		int y = actionY();
+		int x = actionX(), y = actionY(), cell = cellHeight();
+		int accent = ClickGuiPalette.accent1();
 		Render2D.roundedRect(g, x, y, ACTION_W, actionHeight(), 4, 0xE811141A);
-		g.outline(x, y, ACTION_W, actionHeight(), ColorUtil.withAlpha(Theme.accent1, 145));
-		Render2D.textNoShadow(g, selectedWidget == null ? "Tools" : selectedWidget.getDisplayName(), x + 4, y + 4,
-				selectedWidget == null ? Theme.textDim : Theme.accent1);
-		String tooltip = null;
-		for (int i = 0; i < ACTION_LABELS.length; i++) {
-			int bx = x + 2 + (i % 2) * ACTION_CELL;
-			int by = y + 17 + (i / 2) * ACTION_CELL;
-			boolean hovered = Render2D.hovered(mouseX, mouseY, bx, by, ACTION_CELL, ACTION_CELL - 1);
-			boolean needsWidget = i <= 8 || i == 12;
-			boolean disabled = needsWidget && selectedWidget == null
-					|| i == 12 && !UnluckyClient.INSTANCE.hud.canDuplicate(selectedWidget);
-			if (hovered) Render2D.rect(g, bx, by, ACTION_CELL, ACTION_CELL - 1, disabled ? 0x20222222 : 0x385F9EFF);
-			String shortLabel = switch (i) {
-				case 6 -> "LK"; case 7 -> "HI"; case 8 -> "RS"; case 9 -> "PV";
-				case 10 -> "#"; case 11 -> "GD"; case 12 -> "DP"; default -> ACTION_LABELS[i];
+		g.outline(x, y, ACTION_W, actionHeight(), ColorUtil.withAlpha(accent, 145));
+		int count = selection.members.size();
+		String title = count == 0 ? "Tools" : count == 1 ? selection.members.getFirst().getDisplayName()
+				: available(Action.GROUP) ? count + " items" : "Group";
+		ScrollingText.draw(g, title, x + 4, y + 4, ACTION_W - 8, count == 0 ? Theme.textDim : accent);
+		Action hovered = actionAt(mouseX, mouseY);
+		var hud = UnluckyClient.INSTANCE.modules.get(HudModule.class);
+		var buttons = actions();
+		for (int i = 0; i < buttons.size(); i++) {
+			Action action = buttons.get(i);
+			int columns = i < 6 ? 3 : 2;
+			int row = i < 6 ? i / 3 : 2 + (i - 6) / 2;
+			int cellWidth = ACTION_INNER / columns;
+			int bx = x + 2 + (ACTION_INNER % columns) / 2 + i % columns * cellWidth, by = y + 17 + row * cell;
+			boolean active = switch (action) {
+				case LOCK -> selection.members.stream().anyMatch(HudWidget::isLayoutLocked);
+				case PREVIEW -> previewData;
+				case GRID -> hud.editorGrid.get();
+				case GUIDES -> hud.editorSafeAreas.get();
+				default -> false;
 			};
-			int color = disabled ? 0xFF55555B : actionActive(i) ? Theme.accent1 : Theme.textDim;
-			Render2D.textNoShadow(g, shortLabel, bx + (ACTION_CELL - Render2D.width(shortLabel)) / 2, by + 6, color);
-			if (hovered) tooltip = actionTooltip(i);
+			boolean enabled = available(action);
+			if (hovered == action) Render2D.rect(g, bx, by, cellWidth, cell - 1, ColorUtil.withAlpha(accent, enabled ? 45 : 12));
+			int color = !enabled ? 0xFF55555B : active || hovered == action ? accent : Theme.textDim;
+			ScrollingText.drawCentered(g, action.label, bx, by + (cell - 8) / 2, cellWidth, color);
 		}
-		if (tooltip != null) {
-			int tw = Render2D.width(tooltip) + 8;
-			int tx = Math.max(2, x - tw - 4);
-			int ty = Math.clamp(mouseY - 6, 2, height - 16);
+		if (hovered != null) {
+			String tip = hovered.tip;
+			if ((hovered == Action.SPACE_X || hovered == Action.SPACE_Y) && count < 3) tip = "Select at least three items";
+			int tw = Render2D.width(tip) + 8;
+			int tx = Math.max(2, x - tw - 4), ty = Math.clamp(mouseY - 6, 2, height - 16);
 			Render2D.roundedRect(g, tx, ty, tw, 14, 3, 0xF014141A);
-			Render2D.textNoShadow(g, tooltip, tx + 4, ty + 3, Theme.text);
+			Render2D.textNoShadow(g, tip, tx + 4, ty + 3, Theme.text);
 		}
 	}
 
-	private boolean actionActive(int action) {
-		var hud = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.hud.HudModule.class);
-		return switch (action) {
-			case 6 -> selectedWidget != null && selectedWidget.isLayoutLocked();
-			case 9 -> previewData;
-			case 10 -> hud.editorGrid.get();
-			case 11 -> hud.editorSafeAreas.get();
-			default -> false;
-		};
+	private Action actionAt(double mx, double my) {
+		int x = actionX() + 2, y = actionY() + 17;
+		if (!Render2D.hovered(mx, my, x, y, ACTION_INNER, actionRows() * cellHeight())) return null;
+		int row = (int) (my - y) / cellHeight();
+		int columns = row < 2 ? 3 : 2;
+		int offset = (int) (mx - x) - (ACTION_INNER % columns) / 2;
+		int column = offset / (ACTION_INNER / columns);
+		if (offset < 0 || column >= columns) return null;
+		return actions().get((row < 2 ? row * 3 : 6 + (row - 2) * 2) + column);
 	}
 
-	private String actionTooltip(int action) {
-		return switch (action) {
-			case 0 -> "Align left"; case 1 -> "Center horizontally"; case 2 -> "Align right";
-			case 3 -> "Align top"; case 4 -> "Center vertically"; case 5 -> "Align bottom";
-			case 6 -> "Lock placement"; case 7 -> "Hide widget"; case 8 -> "Reset position";
-			case 9 -> "Preview data"; case 10 -> "Placement grid"; case 11 -> "Safe-area guides";
-			case 12 -> selectedWidget != null && !UnluckyClient.INSTANCE.hud.canDuplicate(selectedWidget)
-					? "This widget cannot be duplicated" : "Duplicate widget";
-			default -> "HUD editor action";
-		};
-	}
-
-	private int actionAt(double mx, double my) {
-		int x = actionX();
-		int y = actionY() + 17;
-		if (!Render2D.hovered(mx, my, x, y, ACTION_W, actionHeight() - 17)) return -1;
-		int col = ((int) mx - x - 2) / ACTION_CELL;
-		int row = ((int) my - y) / ACTION_CELL;
-		if (col < 0 || col > 1 || row < 0) return -1;
-		int action = row * 2 + col;
-		return action < ACTION_LABELS.length ? action : -1;
-	}
-
-	private boolean handleActionClick(double mx, double my) {
-		int action = actionAt(mx, my);
-		if (action < 0) return false;
-		var hud = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.hud.HudModule.class);
-		if (action <= 2 && selectedWidget != null) selectedWidget.alignHorizontal(action == 0 ? "Left" : action == 2 ? "Right" : "Center", width, height);
-		else if (action <= 5 && selectedWidget != null) selectedWidget.alignVertical(action == 3 ? "Top" : action == 5 ? "Bottom" : "Middle", width, height);
-		else if (action == 6 && selectedWidget != null) selectedWidget.toggleLayoutLocked();
-		else if (action == 7 && selectedWidget != null) selectedWidget.hide();
-		else if (action == 8 && selectedWidget != null) selectedWidget.resetPosition();
-		else if (action == 9) previewData = !previewData;
-		else if (action == 10) hud.editorGrid.set(!hud.editorGrid.get());
-		else if (action == 11) hud.editorSafeAreas.set(!hud.editorSafeAreas.get());
-		else if (action == 12 && selectedWidget != null) {
-			HudWidget copy = UnluckyClient.INSTANCE.hud.duplicate(selectedWidget, width, height);
-			if (copy != null) {
-				selectedWidget = copy;
-				settingsTarget = null;
-				// Persist the new identity immediately; normal editor close still saves
-				// subsequent placement and styling changes as before.
-				UnluckyClient.INSTANCE.config.save();
+	private void perform(Action action) {
+		history.commit();
+		if (!available(action)) return;
+		var hud = UnluckyClient.INSTANCE.modules.get(HudModule.class);
+		var members = selection.members;
+		switch (action) {
+			case UNDO, REDO -> {
+				boolean redo = action == Action.REDO;
+				history.step(redo);
+				if (settings != null && !selection.members.contains(settings.widget())) settings = null;
+				notice(redo ? "Redone" : "Undone");
+				return;
 			}
+			case COPY -> {
+				clipboard = ConfigManager.widgetStyle(members.getFirst());
+				notice("Style copied");
+				return;
+			}
+			case SIZE -> { resolution = new HudResolutionPreview(); return; }
+			case PREVIEW -> { previewData = !previewData; return; }
+			default -> {}
 		}
-		return true;
+		history.begin();
+		switch (action) {
+			case LEFT, CENTER, RIGHT, TOP, MIDDLE, BOTTOM ->
+					selection.align(action.ordinal() < 3, action.ordinal() % 3, width, height);
+			case SPACE_X, SPACE_Y -> notice(selection.distribute(action == Action.SPACE_X, width, height));
+			case LOCK -> {
+				boolean lock = members.stream().noneMatch(HudWidget::isLayoutLocked);
+				for (HudWidget w : members) if (w.isLayoutLocked() != lock) w.toggleLayoutLocked();
+			}
+			case HIDE -> {
+				members.forEach(HudWidget::hide);
+				if (!showAll) members.clear();
+			}
+			case RESET -> members.getFirst().resetPosition();
+			case GRID -> hud.editorGrid.toggle();
+			case GUIDES -> hud.editorSafeAreas.toggle();
+			case GROUP, UNGROUP -> {
+				selection.group(action == Action.UNGROUP);
+				notice(action == Action.GROUP ? "Grouped" : "Ungrouped");
+			}
+			case PASTE -> {
+				for (HudWidget w : members) ConfigManager.applyWidgetStyle(w, clipboard);
+				notice("Style applied");
+			}
+			case DUPLICATE -> {
+				HudWidget copy = manager.duplicate(members.getFirst(), width, height);
+				if (copy != null) {
+					selection.select(copy, false);
+					UnluckyClient.INSTANCE.config.save();
+				}
+			}
+			default -> {}
+		}
+		history.commit();
 	}
 
 	/** Panel height shrinks to fit the widget count (capped at PANEL_H). */
 	private int panelHeight() {
-		return Math.min(19 + UnluckyClient.INSTANCE.hud.widgets().size() * PANEL_ROW + 2, PANEL_H);
+		if (collapsed) return 15;
+		return Math.min(21 + manager.widgets().size() * PANEL_ROW, Math.min(PANEL_H, height - 46));
 	}
 
 	private void drawPanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -312,11 +392,19 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 			panelX = (g.guiWidth() - PANEL_W) / 2;
 			panelY = (g.guiHeight() - panelHeight()) / 2;
 		}
+		panelX = Math.clamp(panelX, 2, Math.max(2, actionX() - PANEL_W - 4));
+		panelY = Math.clamp(panelY, 25, Math.max(25, height - panelHeight() - 20));
+		panelScroll = Math.clamp(panelScroll, 0, Math.max(0, manager.widgets().size() * PANEL_ROW - panelHeight() + 19));
 		var widgets = UnluckyClient.INSTANCE.hud.widgets();
 		int height = panelHeight();
 		Render2D.roundedRect(g, panelX, panelY, PANEL_W, height, 4, 0xF014141A);
-		g.outline(panelX, panelY, PANEL_W, height, ColorUtil.withAlpha(Theme.accent1, 160));
-		Render2D.text(g, "HUD", panelX + 6, panelY + 4, Theme.accent1);
+		g.outline(panelX, panelY, PANEL_W, height, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 160));
+		int accent = ClickGuiPalette.accent1();
+		Render2D.text(g, "HUD", panelX + 6, panelY + 4, accent);
+		Render2D.textNoShadow(g, "Active", panelX + 51, panelY + 4, showAll ? Theme.textDim : accent);
+		Render2D.textNoShadow(g, "All", panelX + 94, panelY + 4, showAll ? accent : Theme.textDim);
+		Render2D.textNoShadow(g, collapsed ? "+" : "-", panelX + 120, panelY + 4, Theme.text);
+		if (collapsed) return;
 
 		int listTop = panelY + 15;
 		int listHeight = height - 19;
@@ -327,8 +415,11 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 				if (Render2D.hovered(mouseX, mouseY, panelX + 2, rowY, PANEL_W - 8, PANEL_ROW)) {
 					g.fill(panelX + 2, rowY, panelX + PANEL_W - 6, rowY + PANEL_ROW, 0x30FFFFFF);
 				}
-				Render2D.text(g, widget.getDisplayName(), panelX + 6, rowY + 2,
-						widget.isVisible() ? Theme.accent1 : Theme.textDim);
+				if (selection.members.contains(widget)) {
+					Render2D.rect(g, panelX + 2, rowY + 1, 2, PANEL_ROW - 2, ClickGuiPalette.accent1());
+				}
+				ScrollingText.draw(g, widget.getDisplayName(), panelX + 6, rowY + 2, PANEL_W - 14,
+						widget.isVisible() ? ClickGuiPalette.accent1() : Theme.textDim);
 			}
 			rowY += PANEL_ROW;
 		}
@@ -339,20 +430,25 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 			int barHeight = Math.max(listHeight * listHeight / contentHeight, 10);
 			int barY = listTop + (listHeight - barHeight) * panelScroll / (contentHeight - listHeight);
 			Render2D.rect(g, panelX + PANEL_W - 4, listTop, 2, listHeight, 0x40FFFFFF);
-			Render2D.rect(g, panelX + PANEL_W - 4, barY, 2, barHeight, Theme.accent1);
+			Render2D.rect(g, panelX + PANEL_W - 4, barY, 2, barHeight, ClickGuiPalette.accent1());
 		}
 	}
 
 	/** Left = toggle the widget, right = its settings popup, title strip drags. */
-	private boolean panelClicked(double mx, double my, int button) {
+	private boolean panelClicked(double mx, double my, int button, boolean shift) {
 		if (!Render2D.hovered(mx, my, panelX, panelY, PANEL_W, panelHeight())) {
 			return false;
 		}
 		if (my < panelY + 15) {
 			if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-				draggingPanel = true;
-				panelDragX = (int) mx - panelX;
-				panelDragY = (int) my - panelY;
+				double offset = mx - panelX;
+				if (offset >= 114) collapsed = !collapsed;
+				else if (offset >= 46) showAll = offset >= 89;
+				else {
+					draggingPanel = true;
+					panelDragX = (int) offset;
+					panelDragY = (int) my - panelY;
+				}
 			}
 			return true;
 		}
@@ -360,199 +456,33 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		int index = ((int) my - panelY - 15 + panelScroll) / PANEL_ROW;
 		if (index >= 0 && index < widgets.size()) {
 			HudWidget widget = widgets.get(index);
-			selectedWidget = widget;
 			if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-				var toggle = widget.toggle();
-				if (toggle != null) {
-					toggle.set(!toggle.get());
+				selection.select(widget, shift);
+				if (!shift && widget.toggle() != null) {
+					history.begin();
+					widget.toggle().toggle();
+					if (!showAll && !widget.isVisible()) selection.members.clear();
+					history.commit();
 				}
 			} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-				settingsTarget = widget;
-				popupX = (int) mx;
-				popupY = (int) my;
-				popupScroll = 0;
+				showPanel(widget);
 			}
 		}
 		return true;
 	}
 
-	/** The widget's settings minus any currently hidden by their condition. */
-	private java.util.List<unlucky.utility.client.settings.Setting<?>> popupRows(HudWidget widget) {
-		java.util.List<unlucky.utility.client.settings.Setting<?>> rows = new java.util.ArrayList<>();
-		for (var setting : widget.settings()) {
-			if (setting.isVisible()) {
-				rows.add(setting);
-			}
-		}
-		return rows;
+	private void showPanel(HudWidget widget) {
+		selection.select(widget, false);
+		int right = width - HudSettingsPanel.WIDTH - 8;
+		int x = widget.getX() + widget.getWidth() / 2 < width / 2 ? right : 8;
+		settings = new HudSettingsPanel(widget, x, Math.max(8, (height - 232) / 2));
 	}
 
-	private int sliderX() {
-		return popupX + POPUP_WIDTH - 70;
-	}
-
-	private int rowHeight(unlucky.utility.client.settings.Setting<?> setting) {
-		return ROW_HEIGHT + (setting == expandedColor ? unlucky.utility.client.ui.ColorPicker.height() : 0);
-	}
-
-	private int pickerWidth() {
-		return POPUP_WIDTH - 2 * PICKER_INSET;
-	}
-
-	private int popupHeight(java.util.List<unlucky.utility.client.settings.Setting<?>> rows) {
-		int height = ROW_HEIGHT + 4;
-		for (var setting : rows) {
-			height += rowHeight(setting);
-		}
-		return height;
-	}
-
-	private void drawPopup(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		var rows = popupRows(settingsTarget);
-		int fullHeight = popupHeight(rows);
-		int height = Math.min(fullHeight, Math.max(ROW_HEIGHT * 4, g.guiHeight() - 4));
-		popupX = Math.min(popupX, g.guiWidth() - POPUP_WIDTH - 2);
-		popupY = Math.min(popupY, g.guiHeight() - height - 2);
-		popupX = Math.max(2, popupX);
-		popupY = Math.max(2, popupY);
-		popupScroll = Math.clamp(popupScroll, 0, Math.max(0, fullHeight - height));
-
-		Render2D.roundedRect(g, popupX, popupY, POPUP_WIDTH, height, 4, 0xF014141A);
-		g.outline(popupX, popupY, POPUP_WIDTH, height, ColorUtil.withAlpha(Theme.accent1, 160));
-		Render2D.text(g, settingsTarget.getDisplayName(), popupX + 6, popupY + 4, Theme.accent1);
-		Render2D.text(g, "R", popupX + POPUP_WIDTH - 12, popupY + 4, Theme.textDim);
-
-		g.enableScissor(popupX, popupY + ROW_HEIGHT, popupX + POPUP_WIDTH, popupY + height);
-		int y = popupY + ROW_HEIGHT + 2 - popupScroll;
-		for (var setting : rows) {
-			if (Render2D.hovered(mouseX, mouseY, popupX, y, POPUP_WIDTH, ROW_HEIGHT)) {
-				g.fill(popupX + 2, y, popupX + POPUP_WIDTH - 2, y + ROW_HEIGHT, 0x30FFFFFF);
-			}
-			Render2D.text(g, setting.getName(), popupX + 6, y + 3, Theme.text);
-			switch (setting) {
-				case unlucky.utility.client.settings.BooleanSetting b -> {
-					int boxX = popupX + POPUP_WIDTH - 14;
-					Render2D.roundedRect(g, boxX, y + 3, 9, 9, 2,
-							b.get() ? Theme.accent1 : ColorUtil.withAlpha(Theme.textDim, 90));
-				}
-				case unlucky.utility.client.settings.NumberSetting n -> {
-					float frac = (float) ((n.get() - n.getMin()) / (n.getMax() - n.getMin()));
-					Render2D.rect(g, sliderX(), y + 6, SLIDER_W, 3, Theme.surface);
-					Render2D.rect(g, sliderX(), y + 6, (int) (SLIDER_W * frac), 3, Theme.accent1);
-					Render2D.text(g, n.display(), popupX + POPUP_WIDTH - 6 - Render2D.width(n.display()), y + 3, Theme.textDim);
-				}
-				case unlucky.utility.client.settings.ModeSetting m ->
-						Render2D.text(g, m.label(), popupX + POPUP_WIDTH - 6 - Render2D.width(m.label()), y + 3, Theme.accent2);
-				case unlucky.utility.client.settings.ColorSetting c -> {
-					int sw = popupX + POPUP_WIDTH - 20;
-					Render2D.rect(g, sw - 1, y + 3, 14, 9, Theme.borderDark);
-					Render2D.rect(g, sw, y + 4, 12, 7, c.get() | 0xFF000000);
-					if (c == expandedColor) {
-						colorPicker.render(g, c, popupX + PICKER_INSET, y + ROW_HEIGHT, pickerWidth(),
-								mouseX, mouseY);
-					}
-				}
-				case unlucky.utility.client.settings.StringSetting s -> {
-					int fieldX = popupX + 42;
-					int fieldW = POPUP_WIDTH - 42 - 6;
-					Render2D.rect(g, fieldX, y + 3, fieldW, 9, Theme.surface);
-					if (s == focusedText) {
-						g.outline(fieldX, y + 3, fieldW, 9, Theme.accent1);
-						textBox.render(g, fieldX + 3, y + 3, fieldW - 6, true, "click to type");
-					} else {
-						unlucky.utility.client.ui.TextBox.renderStatic(g, s.get(), fieldX + 3, y + 3,
-								fieldW - 6, "click to type");
-					}
-				}
-				default -> {
-				}
-			}
-			y += rowHeight(setting);
-		}
-		g.disableScissor();
-		if (fullHeight > height) {
-			int track = height - ROW_HEIGHT - 4;
-			int thumb = Math.max(12, track * height / fullHeight);
-			int thumbY = popupY + ROW_HEIGHT + (track - thumb) * popupScroll / Math.max(1, fullHeight - height);
-			Render2D.rect(g, popupX + POPUP_WIDTH - 3, popupY + ROW_HEIGHT, 2, track, 0x402F3138);
-			Render2D.rect(g, popupX + POPUP_WIDTH - 3, thumbY, 2, thumb, Theme.accent1);
-		}
-	}
-
-	/** Left click inside the open popup; acts on the row (or expanded color picker) under the cursor. */
-	private boolean popupClicked(double mx, double my) {
-		var rows = popupRows(settingsTarget);
-		int fullHeight = popupHeight(rows);
-		int visibleHeight = Math.min(fullHeight, Math.max(ROW_HEIGHT * 4, this.height - 4));
-		if (!Render2D.hovered(mx, my, popupX, popupY, POPUP_WIDTH, visibleHeight)) {
-			return false;
-		}
-		if (my < popupY + ROW_HEIGHT && mx >= popupX + POPUP_WIDTH - 18) {
-			settingsTarget.resetPosition();
-			return true;
-		}
-		int y = popupY + ROW_HEIGHT + 2 - popupScroll;
-		for (var setting : rows) {
-			if (my >= y && my < y + ROW_HEIGHT) {
-				colorPicker.close(); // any row click drops the picker's text focus
-				switch (setting) {
-					case unlucky.utility.client.settings.BooleanSetting b -> b.set(!b.get());
-					case unlucky.utility.client.settings.ModeSetting m -> m.cycle();
-					case unlucky.utility.client.settings.NumberSetting n -> {
-						if (mx >= sliderX() - 6) {
-							draggingNumber = n;
-							setNumberFromMouse(n, mx);
-						}
-					}
-					case unlucky.utility.client.settings.ColorSetting c ->
-							expandedColor = (expandedColor == c) ? null : c;
-					case unlucky.utility.client.settings.StringSetting s -> {
-						int fieldX = popupX + 42;
-						textFieldTextX = fieldX + 3;
-						boolean inField = mx >= fieldX;
-						if (focusedText != s) {
-							focusedText = s;
-							textBox.setText(s.get());
-							if (inField) {
-								textBox.click(mx - textFieldTextX);
-							} else {
-								textBox.moveCaretToEnd();
-							}
-						} else if (inField) {
-							textBox.click(mx - textFieldTextX);
-						} else {
-							focusedText = null; // clicking the label side finishes editing
-						}
-						draggingText = focusedText != null && inField;
-					}
-					default -> {
-					}
-				}
-				if (!(setting instanceof unlucky.utility.client.settings.StringSetting)) {
-					focusedText = null; // clicking any other row drops text focus
-				}
-				return true;
-			}
-			if (setting == expandedColor && my >= y + ROW_HEIGHT && my < y + rowHeight(setting)) {
-				focusedText = null;
-				return colorPicker.mouseClicked(mx, my, expandedColor,
-						popupX + PICKER_INSET, y + ROW_HEIGHT, pickerWidth());
-			}
-			y += rowHeight(setting);
-		}
-		return true;
-	}
-
-	private void setNumberFromMouse(unlucky.utility.client.settings.NumberSetting n, double mx) {
-		double frac = Math.clamp((mx - sliderX()) / SLIDER_W, 0.0, 1.0);
-		n.set(n.getMin() + frac * (n.getMax() - n.getMin()));
-	}
-
-	private int[] snappedPosition(int x, int y, HudWidget widget) {
+	private int[] snappedPosition(int x, int y, HudSelection.Box box) {
 		snapGuideX = -1;
 		snapGuideY = -1;
 		if (precisePlacement()) return new int[]{x, y};
-		var hud = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.hud.HudModule.class);
+		var hud = UnluckyClient.INSTANCE.modules.get(HudModule.class);
 		if (hud.editorGrid.get()) {
 			x = Math.round(x / 16.0f) * 16;
 			y = Math.round(y / 16.0f) * 16;
@@ -562,19 +492,19 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		// does not jump once the screen padding is changed.
 		int snapMargin = hud.screenPadding.getInt();
 		int left = snapMargin;
-		int right = width - widget.getWidth() - snapMargin;
-		int centered = (width - widget.getWidth()) / 2;
+		int right = width - box.width - snapMargin;
+		int centered = (width - box.width) / 2;
 		if (Math.abs(x - left) <= threshold) { x = left; snapGuideX = snapMargin; }
 		else if (Math.abs(x - right) <= threshold) { x = right; snapGuideX = width - snapMargin; }
 		else if (Math.abs(x - centered) <= threshold) { x = centered; snapGuideX = width / 2; }
 		int top = snapMargin;
-		int bottom = height - widget.getHeight() - snapMargin;
-		int middle = (height - widget.getHeight()) / 2;
+		int bottom = height - box.height - snapMargin;
+		int middle = (height - box.height) / 2;
 		if (Math.abs(y - top) <= threshold) { y = top; snapGuideY = snapMargin; }
 		else if (Math.abs(y - bottom) <= threshold) { y = bottom; snapGuideY = height - snapMargin; }
 		else if (Math.abs(y - middle) <= threshold) { y = middle; snapGuideY = height / 2; }
-		return new int[]{Math.clamp(x, 0, Math.max(0, width - widget.getWidth())),
-				Math.clamp(y, 0, Math.max(0, height - widget.getHeight()))};
+		return new int[]{Math.clamp(x, 0, Math.max(0, width - box.width)),
+				Math.clamp(y, 0, Math.max(0, height - box.height))};
 	}
 
 	private boolean precisePlacement() {
@@ -586,76 +516,87 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		// top toolbar (above the window) gets first pick — lets you switch back / close
-		boolean futureToolbar = FutureClickGuiToolbar.isSelected();
-		int toolbarButton = futureToolbar
-				? FutureClickGuiToolbar.buttonAt(event.x(), event.y(), width, height)
-				: ClickGuiToolbar.buttonAt(event.x(), event.y(), width);
-		if (toolbarButton >= 0) {
-			if (toolbarButton != (futureToolbar ? FutureClickGuiToolbar.HUD_EDITOR : ClickGuiToolbar.HUD_EDITOR)) {
-				if (futureToolbar) {
-					FutureClickGuiToolbar.activate(toolbarButton, parent);
-				} else {
-					ClickGuiToolbar.activate(toolbarButton, parent);
-				}
-			}
+		history.commit();
+		double x = event.x(), y = event.y();
+		boolean left = event.button() == InputConstants.MOUSE_BUTTON_LEFT;
+		if (resolution != null) {
+			if (left && !resolution.click(x, y, width)) resolution = null;
 			return true;
 		}
-		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && handleActionClick(event.x(), event.y())) return true;
-		// open popup gets first dibs; any click outside it closes it
-		if (settingsTarget != null) {
-			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && popupClicked(event.x(), event.y())) {
-				return true;
-			}
-			settingsTarget = null;
-			expandedColor = null;
-			focusedText = null;
-			colorPicker.close();
-		}
-		if (panelClicked(event.x(), event.y(), event.button())) {
+		if (settings != null) {
+			if (settings.contains(x, y)) {
+				history.begin();
+				settings.click(x, y, event.button());
+				if (settings.closed()) settings = null;
+			} else settings = null;
 			return true;
 		}
-		for (HudWidget widget : UnluckyClient.INSTANCE.hud.widgets()) {
-			if (Render2D.hovered(event.x(), event.y(), widget.getX() - 2, widget.getY() - 2, widget.getWidth() + 4, widget.getHeight() + 4)) {
-				selectedWidget = widget;
-				if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
-					settingsTarget = widget;
-					popupX = (int) event.x();
-					popupY = (int) event.y();
-					popupScroll = 0;
-				} else if (!widget.isLayoutLocked()) {
-					dragging = widget;
-					dragOffsetX = (int) event.x() - widget.getX();
-					dragOffsetY = (int) event.y() - widget.getY();
+		if (!toolsHidden) {
+			boolean future = FutureClickGuiToolbar.isSelected();
+			int button = future ? FutureClickGuiToolbar.buttonAt(x, y, width, height)
+					: ClickGuiToolbar.buttonAt(x, y, width);
+			if (button >= 0) {
+				if (left && button != (future ? FutureClickGuiToolbar.HUD_EDITOR : ClickGuiToolbar.HUD_EDITOR)) {
+					if (future) FutureClickGuiToolbar.activate(button, parent);
+					else ClickGuiToolbar.activate(button, parent);
 				}
 				return true;
 			}
+			if (Render2D.hovered(x, y, actionX(), actionY(), ACTION_W, actionHeight())) {
+				Action action = actionAt(x, y);
+				if (left && action != null) perform(action);
+				return true;
+			}
+			if (panelClicked(x, y, event.button(), event.hasShiftDown())) return true;
 		}
-		return super.mouseClicked(event, doubleClick);
+
+		// The last painted widget is the one the cursor actually sees.
+		for (HudWidget widget : canvas.reversed()) {
+			if (!Render2D.hovered(x, y, widget.getX() - 2, widget.getY() - 2, widget.getWidth() + 4, widget.getHeight() + 4)) continue;
+			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+				showPanel(widget);
+			} else if (left && event.hasShiftDown()) {
+				selection.select(widget, true);
+			} else if (left) {
+				if (!selection.members.contains(widget)) selection.select(widget, false);
+				pressed = widget;
+				moved = false;
+				dragging = new HudSelection.Box(selection.members, width, height);
+				dragOffsetX = (int) x - dragging.x;
+				dragOffsetY = (int) y - dragging.y;
+			}
+			return true;
+		}
+		if (!left) return super.mouseClicked(event, doubleClick);
+		selecting = true;
+		additive = event.hasShiftDown();
+		selectX = (int) x;
+		selectY = (int) y;
+		return true;
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		if (colorPicker.dragging()) {
-			colorPicker.mouseDragged(event.x());
-			return true;
-		}
-		if (draggingNumber != null) {
-			setNumberFromMouse(draggingNumber, event.x());
-			return true;
-		}
-		if (draggingText && focusedText != null) {
-			textBox.drag(event.x() - textFieldTextX);
+		if (resolution != null || selecting) return true;
+		if (settings != null) {
+			settings.drag(event.x(), event.y());
 			return true;
 		}
 		if (draggingPanel) {
-			panelX = Math.clamp((int) event.x() - panelDragX, 0, Math.max(this.width - PANEL_W, 0));
-			panelY = Math.clamp((int) event.y() - panelDragY, 0, Math.max(this.height - PANEL_H, 0));
+			panelX = Math.clamp((int) event.x() - panelDragX, 0, Math.max(width - PANEL_W, 0));
+			panelY = Math.clamp((int) event.y() - panelDragY, 0, Math.max(height - panelHeight(), 0));
 			return true;
 		}
 		if (dragging != null) {
-			int[] position = snappedPosition((int) event.x() - dragOffsetX, (int) event.y() - dragOffsetY, dragging);
-			dragging.moveTo(position[0], position[1], this.width, this.height);
+			if (!moved) {
+				if (dragging.locked) notice("Unlock the selection first");
+				else history.begin();
+				moved = true;
+			}
+			if (!dragging.locked) {
+				int[] position = snappedPosition((int) event.x() - dragOffsetX, (int) event.y() - dragOffsetY, dragging);
+				dragging.move(position[0], position[1], width, height);
+			}
 			return true;
 		}
 		return super.mouseDragged(event, dx, dy);
@@ -663,28 +604,30 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		dragging = null;
-		snapGuideX = -1;
-		snapGuideY = -1;
-		draggingNumber = null;
-		colorPicker.mouseReleased();
-		draggingPanel = false;
-		draggingText = false;
-		return super.mouseReleased(event);
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			if (selecting) selection.rectangle(canvas, selectX, selectY, (int) event.x(), (int) event.y(), additive);
+			if (pressed != null && !moved) selection.select(pressed, false);
+			dragging = null;
+			pressed = null;
+			selecting = draggingPanel = false;
+			snapGuideX = snapGuideY = -1;
+		}
+		if (settings != null) settings.release();
+		history.commit();
+		return true;
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (settingsTarget != null) {
-			var rows = popupRows(settingsTarget);
-			int fullHeight = popupHeight(rows);
-			int visibleHeight = Math.min(fullHeight, Math.max(ROW_HEIGHT * 4, this.height - 4));
-			if (Render2D.hovered(mouseX, mouseY, popupX, popupY, POPUP_WIDTH, visibleHeight)) {
-				popupScroll = Math.clamp(popupScroll - (int) (scrollY * 24), 0, Math.max(0, fullHeight - visibleHeight));
-				return true;
-			}
+		if (resolution != null) {
+			if (scrollY != 0) resolution.cycle(scrollY > 0 ? -1 : 1);
+			return true;
 		}
-		if (Render2D.hovered(mouseX, mouseY, panelX, panelY, PANEL_W, panelHeight())) {
+		if (settings != null) {
+			if (settings.contains(mouseX, mouseY)) settings.scroll(mouseX, mouseY, scrollY);
+			return true;
+		}
+		if (!toolsHidden && !collapsed && Render2D.hovered(mouseX, mouseY, panelX, panelY, PANEL_W, panelHeight())) {
 			int listHeight = panelHeight() - 19;
 			int max = Math.max(UnluckyClient.INSTANCE.hud.widgets().size() * PANEL_ROW - listHeight, 0);
 			panelScroll = Math.clamp(panelScroll - (int) (scrollY * 18), 0, max);
@@ -695,40 +638,63 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		if (colorPicker.charTyped(event)) {
-			return true;
-		}
-		if (focusedText != null && textBox.charTyped(event)) {
-			return true;
-		}
-		return super.charTyped(event);
+		if (settings == null) return super.charTyped(event);
+		history.begin();
+		boolean handled = settings.type(event);
+		history.commit();
+		return handled || super.charTyped(event);
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (colorPicker.typing()) {
-			return colorPicker.keyPressed(event);
+		int key = event.key();
+		if (resolution != null) {
+			if (!resolution.key(key)) resolution = null;
+			return true;
 		}
-		if (focusedText != null) {
-			if (!textBox.keyPressed(event)
-					&& (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_ESCAPE)) {
-				focusedText = null;
+		if (dragging != null || selecting || draggingPanel) return true;
+		if (event.hasControlDown()) {
+			Action shortcut = switch (key) {
+				case InputConstants.KEY_Z -> event.hasShiftDown() ? Action.REDO : Action.UNDO;
+				case InputConstants.KEY_Y -> Action.REDO;
+				case InputConstants.KEY_G -> event.hasShiftDown() ? Action.UNGROUP : Action.GROUP;
+				case InputConstants.KEY_C -> Action.COPY;
+				case InputConstants.KEY_V -> Action.PASTE;
+				default -> null;
+			};
+			if (shortcut != null && (settings == null || shortcut == Action.UNDO || shortcut == Action.REDO)) {
+				perform(shortcut);
+				return true;
 			}
-			return true; // swallow keys while typing so hotkeys don't fire
+		}
+		if (settings != null) {
+			history.begin();
+			boolean handled = settings.key(event);
+			history.commit();
+			if (settings.closed()) settings = null;
+			if (handled) return true;
+		} else if (key == InputConstants.KEY_TAB) {
+			toolsHidden = !toolsHidden;
+			return true;
+		} else if (key == InputConstants.KEY_R && !event.hasControlDown()) {
+			perform(Action.SIZE);
+			return true;
+		} else if (key == InputConstants.KEY_ESCAPE && toolsHidden) {
+			toolsHidden = false;
+			return true;
 		}
 		return super.keyPressed(event);
 	}
 
 	@Override
 	public void onClose() {
-		HudManager.setPreviewData(false);
-		UnluckyClient.INSTANCE.config.save();
 		minecraft.gui.setScreen(parent);
 	}
 
 	@Override
 	public void removed() {
 		HudManager.setPreviewData(false);
+		UnluckyClient.INSTANCE.config.save();
 		super.removed();
 	}
 

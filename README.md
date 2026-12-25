@@ -238,7 +238,7 @@ Click a category to see everything in it. Every module is listed.
 | AntiInvis | Shows invisible entities as translucent |
 | AutoDrawDistance | Holds an FPS target by adjusting render distance |
 | BetterTab | A tab list that scales and tells you who is who |
-| BlockOutline | Restyles the selected-block outline; optional ghost of the held block where it would be placed |
+| BlockOutline | Restyles the selected-block outline. Placement ghost previews collisions, connected blocks, falling blocks and fluid spread |
 | Breadcrumbs | Draws a trail behind you |
 | BreakIndicators | Shows block-break progress for you and other players |
 | CameraTweaks | Third-person distance, wall clipping and scroll to zoom |
@@ -456,6 +456,85 @@ which lives on the `26.2` branch.
 Any module can be bound to a key from its **Bind** row in the ClickGUI. The icon bar at the
 top switches between the ClickGUI, HUD editor, Friends and Configs, and it works from the title
 screen too. Everything saves to `config/unlucky/` automatically.
+
+In either ClickGUI, press **Ctrl+F** and try `@render ghost opacity`. Click a setting or
+use **↑ / ↓** and **Enter** to jump to it. An amber highlight means the setting is inactive.
+Opening it leaves its parent feature off. **Esc** returns to the results.
+
+The empty search field offers three shortcuts. **Favorites** lists starred modules.
+**Recent** remembers the last ten modules edited in either ClickGUI. **Pins** opens
+individual settings. Hover over a module title to star it, or middle-click a setting's
+label to pin or unpin it. These shortcuts stay local when sharing profiles.
+
+Combine category filters with `@enabled`, `@disabled`, `@bound`, `@conflicts`, `@modified`,
+`@favorite`, `@recent` or `@pinned`.
+
+Pause over a setting to see its default. Hover over a changed row to reveal its reset arrow.
+The arrow on a module title resets all its settings and its keybind, keeping the module's
+on/off state. **Ctrl+Z** undoes up to 64 setting edits while the ClickGUI stays open.
+A slider drag or a full module reset counts as one edit.
+
+**BlockOutline → Placement ghost** previews the held block. A red model indicates
+blocked placement. A fainter second model shows where a falling block should
+land. Nearby fences, walls, panes, stairs, double chests and redstone dust preview
+their updated shapes. Dust shows connections only, without circuit power changes.
+
+**Simulate fluids** predicts up to 512 cells and 64 waves. **Animated flow**
+plays the waves at **Fluid speed** (0.5–5×). **Fluid consequences** outlines
+blocks at risk in orange. Enable **Placement info** for a small readout near
+the crosshair with the predicted spread, horizontal distance and affected blocks.
+These previews use local terrain and vanilla rules. Server behavior can differ.
+
+**Theme → GUI animation speed** controls the short transitions in Skeet, Future
+and HUD settings. **1×** uses the previous **0.5×** timing (160–180 ms).
+Choose **0.5×** for half speed, **2×** for double speed or **0** to turn
+transitions off. Dropdowns are clickable as soon as they open and sliders
+track the pointer directly while dragging.
+
+**Configs** shows a comparison before loading, importing or restoring a profile.
+Click a row to include or skip that change, or use **Deselect all** to start with
+an empty selection. Confirm to apply the selected values. **Esc** cancels the review.
+Import saves the complete profile in the local library even when you apply only
+some of its settings.
+
+**Configs → Backups** keeps the last ten configuration snapshots. Loading a profile
+or restoring a backup saves your current settings first, including unsaved edits.
+Choose **Restore** to use an earlier snapshot. The client writes configuration files to
+a temporary file in the same folder and replaces the destination atomically.
+
+**Configs → Performance** samples enabled modules once per second while open.
+Click a column to sort by name, average tick time, average render time per frame
+or the slowest tick. **Record 10s** closes the menus for a gameplay sample.
+Return to Performance to inspect it and choose **Live** to resume sampling.
+Times are CPU milliseconds spent in module ticks and instrumented overlay, HUD
+and world rendering callbacks. A dash means no render sample was available.
+Totals cover the measured callbacks only. GPU execution and other game work
+are outside these measurements.
+
+**What's New** opens only when you choose it in Configs or below the Alts and
+ClickGUI buttons on the main menu when space permits. The archive works offline.
+Use the arrow keys to switch releases, the wheel to scroll and Esc to return.
+
+In the **HUD editor**, right-click a widget to preview it on its own. Switch between
+**Widget**, **Layout**, **Style**, **Text** and **Motion**. Drag the panel by its title
+to move it out of the way. Press **Esc** to return to the full layout.
+
+The canvas starts in **Active** mode. Choose **All** to see disabled widgets too.
+The list always contains every widget. Click a name to toggle it, or use **−** to
+collapse the list. Groups are saved with the layout.
+
+| HUD editor control | Action |
+| --- | --- |
+| Shift + click | Add or remove a widget or group from the selection |
+| Drag on empty space | Select widgets in a rectangle. Hold Shift to extend the selection |
+| Ctrl + drag | Move the selection without snapping |
+| Ctrl + G / Ctrl + Shift + G | Group / ungroup |
+| L, C, R / T, M, B buttons | Align to the selection bounds, or to the screen for a single widget or group |
+| H= / V= buttons | Space three or more widgets or groups evenly across or down |
+| Ctrl + C / Ctrl + V | Copy Style, Text and Motion from one widget and apply to the selection, preserving content and layout |
+| Ctrl + Z / Ctrl + Y | Undo / redo within the current editor session, up to 64 changes |
+| Tab | Hide or show the tools |
+| R | Preview six resolutions without resizing the window. Use the arrow keys or mouse wheel to switch and Esc to return |
 
 A fresh install turns on only visual basics such as Fullbright, Zoom and inventory previews.
 Everything else is off until you switch it on.

@@ -23,6 +23,10 @@ public class ThemeModule extends Module {
 			"Future's single accent color for its borders, headers and enabled modules.", Theme.accent1),
 			() -> clickGuiStyle.is("Future"));
 	public final BooleanSetting blur = add(new BooleanSetting("Blur", "Blur behind client menus (costs FPS)", true));
+	public final unlucky.utility.client.settings.NumberSetting guiAnimationSpeed =
+			add(new unlucky.utility.client.settings.NumberSetting("GUI animation speed",
+					"ClickGUI and HUD transitions. 0 turns them off, 0.5 is slower, 1 is normal and 2 is twice as fast.",
+					1.0, 0.0, 2.0, 0.5));
 	public final unlucky.utility.client.settings.ModeSetting snow =
 			add(new unlucky.utility.client.settings.ModeSetting("Snow",
 					"Snowfall over the client's menus and the title screen. Winter snows from "

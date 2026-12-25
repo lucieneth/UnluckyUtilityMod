@@ -3,11 +3,11 @@ package unlucky.utility.client.gui.clickgui;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import com.google.gson.JsonObject;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -18,26 +18,14 @@ import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.BlursBackground;
 import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.chests.ChestPanel;
+import unlucky.utility.client.gui.clickgui.FuturePanelLayout.Box;
 import unlucky.utility.client.gui.seeds.SeedPanel;
-import unlucky.utility.client.gui.clickgui.component.ActionComponent;
 import unlucky.utility.client.gui.clickgui.component.BindComponent;
-import unlucky.utility.client.gui.clickgui.component.BooleanComponent;
-import unlucky.utility.client.gui.clickgui.component.ColorComponent;
 import unlucky.utility.client.gui.clickgui.component.GuiComponent;
-import unlucky.utility.client.gui.clickgui.component.ModeComponent;
-import unlucky.utility.client.gui.clickgui.component.PreviewComponent;
 import unlucky.utility.client.gui.clickgui.component.ScrollingText;
-import unlucky.utility.client.gui.clickgui.component.SliderComponent;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
 import unlucky.utility.client.module.modules.client.ThemeModule;
-import unlucky.utility.client.settings.ActionSetting;
-import unlucky.utility.client.settings.BooleanSetting;
-import unlucky.utility.client.settings.ColorSetting;
-import unlucky.utility.client.settings.KeybindSetting;
-import unlucky.utility.client.settings.ModeSetting;
-import unlucky.utility.client.settings.NumberSetting;
-import unlucky.utility.client.settings.PreviewSetting;
 import unlucky.utility.client.settings.Setting;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
@@ -51,7 +39,7 @@ import unlucky.utility.client.util.Keys;
  * once, whereas Skeet is a resizable, tabbed window. Both screens consume the
  * same settings and components, so their behaviour cannot drift apart.
  */
-public class FutureClickGuiScreen extends Screen implements BlursBackground {
+public class FutureClickGuiScreen extends SettingsScreen implements BlursBackground {
 	/* Future's original columns are compact 100x12 GUI-pixel controls. */
 	private static final int MARGIN = 2;
 	private static final int GAP = 2;
@@ -61,10 +49,13 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	private static final int ROW_H = 14;
 	private static final int PANEL_TOP = 2;
 	private static final int PANEL_BOTTOM = 4;
+	private static final int MIN_LIST_HEIGHT = HEADER_H + 2 + ROW_H;
 	/** The model viewport pinned under the Preview panel's header, above its module rows. */
 	private static final int PREVIEW_H = 120;
 	/** The Character / Blocks switch under the Preview header. */
 	private static final int SCENE_H = 12;
+	private static final int MIN_SCENE_HEIGHT = 36;
+	private static final int MIN_PREVIEW_HEIGHT = MIN_LIST_HEIGHT + SCENE_H + MIN_SCENE_HEIGHT;
 	private static final String[] PREVIEW_SCENES = {"Character", "Blocks"};
 	/** Which Preview scene is showing; remembered across opens like the panel positions. */
 	private static boolean previewBlocks;
@@ -94,6 +85,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	private static final int FUTURE_PANEL_ALPHA = 153;
 
 	private final Screen parent;
+	private final GuiMotion openAnim = new GuiMotion(115, 0);
 	private final Map<Category, FuturePanel> panels = new EnumMap<>(Category.class);
 	private FutureSearchPanel searchPanel;
 	/** A live model with the render modules that change its look — Future's Preview tab. */
@@ -124,7 +116,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		for (Category category : Category.values()) {
 			panels.put(category, new FuturePanel(category, UnluckyClient.INSTANCE.modules.byCategory(category), null));
 		}
-		searchPanel = new FutureSearchPanel(UnluckyClient.INSTANCE.modules.all());
+		searchPanel = new FutureSearchPanel();
 		List<Module> previewModules = new ArrayList<>();
 		for (Class<? extends Module> type : RenderPreview.MODULES) {
 			previewModules.add(UnluckyClient.INSTANCE.modules.get(type));
@@ -190,6 +182,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
+		GuiMotion.beginFrame();
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
 		float partialTick = g.partialTicks();
@@ -200,50 +193,125 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			FuturePanelBlur.beginFrame();
 		}
 		// Future keeps its distinct full-screen black shade over the sharp world.
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), ColorUtil.withAlpha(0xFF000000, FUTURE_WINDOW_ALPHA));
+		g.fill(0, 0, g.guiWidth(), g.guiHeight(), ColorUtil.withAlpha(0xFF000000, Math.round(FUTURE_WINDOW_ALPHA * openAnim.toward(1))));
+	}
+
+	/** Use the actual, clamped panel rectangles, including the expanded search width.
+	 * Reserve all the tops first so drawing order cannot change a list's limit. */
+	private void layoutPanels() {
+		chestsPanel.setBounds(width, height);
+		seedsPanel.setBounds(width, height);
+		searchPanel.setBounds(searchPosition.x, searchPosition.y, PANEL_W, width, height);
+		if (arrange(false)) return;
+
+		// At very small GUI sizes the two tools can fill the entire screen. Give
+		// their item lists less height first, retaining the controls and map.
+		chestsPanel.height = Math.min(chestsPanel.height, 134);
+		seedsPanel.height = Math.min(seedsPanel.height, 160);
+		chestsPanel.y = Math.clamp(chestsPosition.y, 0, Math.max(0, height - PANEL_BOTTOM - chestsPanel.height));
+		seedsPanel.y = Math.clamp(seedsPosition.y, 0, Math.max(0, height - PANEL_BOTTOM - seedsPanel.height));
+		if (arrange(false)) return;
+		// Last resort for cramped windows. The saved wide modes are unchanged.
+		int compactWidth = Math.clamp((width - 32 - 3 * GAP) / 4, MIN_W, PANEL_W);
+		chestsPanel.width = seedsPanel.width = compactWidth;
+		chestsPanel.x = width - 32 - compactWidth;
+		seedsPanel.x = chestsPanel.x - GAP - compactWidth;
+		chestsPanel.y = height - PANEL_BOTTOM - chestsPanel.height;
+		seedsPanel.y = height - PANEL_BOTTOM - seedsPanel.height;
+		if (!arrange(true)) compactLayout();
+	}
+
+	// Minecraft's smallest GUI is 320 x 240. In that case three short columns
+	// can still show every title and at least one scrollable row per list.
+	private void compactLayout() {
+		int right = width - 32;
+		int w = Math.min(PANEL_W, (right - MARGIN - 2 * GAP) / 3);
+		chestsPanel.width = seedsPanel.width = w;
+		int middle = right - 2 * w - GAP;
+		int bottom = height - PANEL_BOTTOM;
+		int step = MIN_LIST_HEIGHT + FuturePanelLayout.GAP;
+		int top = bottom - 156 - step;
+		seedsPanel.x = middle;
+		seedsPanel.y = bottom - 156;
+		seedsPanel.height = 156;
+		chestsPanel.x = right - w;
+		searchPanel.width = Math.min(searchPanel.width, right - middle);
+		searchPanel.fit(new Box(middle, 0, searchPanel.width, 0), top - FuturePanelLayout.GAP);
+		int leftCount = panels.size() - 2;
+		int previewH = bottom - leftCount * step;
+		previewPanel.slot = new Box(MARGIN, 0, w, previewH);
+		previewPanel.fit(previewH);
+		int i = 0;
+		for (FuturePanel panel : panels.values()) {
+			int x = i < leftCount ? MARGIN : i == leftCount ? middle : right - w;
+			int y = i < leftCount ? previewH + FuturePanelLayout.GAP + i * step : top;
+			int h = (i < leftCount ? y + step : i == leftCount ? seedsPanel.y : chestsPanel.y) - y - FuturePanelLayout.GAP;
+			panel.slot = new Box(x, y, w, h);
+			panel.fit(h);
+			i++;
+		}
+	}
+
+	private boolean arrange(boolean compact) {
+		int column = compact ? chestsPanel.width : PANEL_W;
+		var layout = new FuturePanelLayout(width, height - PANEL_BOTTOM);
+		layout.reserve(FutureClickGuiToolbar.bounds(width, height));
+		Box chests = layout.place(chestsPanel.x, chestsPanel.y, chestsPanel.width, chestsPanel.height);
+		Box seeds = layout.place(seedsPanel.x, seedsPanel.y, seedsPanel.width, seedsPanel.height);
+		if (chests == null || seeds == null) return false;
+		int searchWidth = compact && searchPanel.active() ? 2 * column + GAP : searchPanel.width;
+		Box search = layout.place(searchPanel.x, searchPanel.y, searchWidth,
+				MIN_LIST_HEIGHT + (searchPanel.active() ? 45 : 0));
+		if (search == null) return false;
+		int previewW = previewWide && !compact ? 2 * PANEL_W + GAP : column;
+		Box preview = layout.place(previewPosition.x, previewPosition.y, previewW, MIN_PREVIEW_HEIGHT);
+		if (preview == null) return false;
+		for (var entry : panels.entrySet()) {
+			Position pos = POSITIONS.get(entry.getKey());
+			Box slot = layout.place(pos.x, pos.y, column, MIN_LIST_HEIGHT);
+			if (slot == null) return false;
+			entry.getValue().slot = slot;
+		}
+		chestsPanel.x = chests.x();
+		chestsPanel.y = chests.y();
+		seedsPanel.x = seeds.x();
+		seedsPanel.y = seeds.y();
+		searchPanel.fit(search, layout.available(search));
+		previewPanel.slot = preview;
+		previewPanel.fit(layout.available(preview));
+		for (FuturePanel panel : panels.values()) panel.fit(layout.available(panel.slot));
+		return true;
+	}
+
+	/** Visible bounds after clamping and collision resolution, independent of the saved position. */
+	public ScreenRectangle seedPanelBounds() {
+		return new ScreenRectangle(seedsPanel.x, seedsPanel.y, seedsPanel.width, seedsPanel.height);
+	}
+
+	Box searchBounds() {
+		return new Box(searchPanel.x, searchPanel.y, searchPanel.width, searchPanel.height);
+	}
+
+	Box categoryBounds(Category category) {
+		FuturePanel panel = panels.get(category);
+		return new Box(panel.x, panel.y, panel.width, panel.height);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g) {
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
-		float partialTick = g.partialTicks();
 		hoveredDescription = null;
-		ScrollingText.beginFutureRender();
-		try {
-			for (Category category : Category.values()) {
-				FuturePanel panel = panels.get(category);
-				Position position = POSITIONS.get(category);
-				panel.setBounds(position.x, position.y, Math.max(MIN_W, Math.min(PANEL_W, width - 2 * MARGIN)), width, height);
-				panel.render(g, mouseX, mouseY);
-				if (panel.hoveredModuleDescription != null) {
-					hoveredDescription = panel.hoveredModuleDescription;
-				}
-			}
-			searchPanel.setBounds(searchPosition.x, searchPosition.y,
-					Math.max(MIN_W, Math.min(PANEL_W, width - 2 * MARGIN)), width, height);
-			searchPanel.render(g, mouseX, mouseY);
-			if (searchPanel.hoveredModuleDescription != null) {
-				hoveredDescription = searchPanel.hoveredModuleDescription;
-			}
-			int previewWidth = previewWide ? 2 * PANEL_W + GAP : PANEL_W;
-			previewPanel.setBounds(previewPosition.x, previewPosition.y,
-					Math.max(MIN_W, Math.min(previewWidth, width - 2 * MARGIN)), width, height);
-			previewPanel.render(g, mouseX, mouseY);
-			if (previewPanel.hoveredModuleDescription != null) {
-				hoveredDescription = previewPanel.hoveredModuleDescription;
-			}
-			chestsPanel.setBounds(width, height);
-			chestsPanel.render(g, mouseX, mouseY);
-			seedsPanel.setBounds(width, height);
-			seedsPanel.render(g, mouseX, mouseY);
-			// these two cover the rows under them, so those rows' descriptions stay hidden
-			if (Render2D.hovered(mouseX, mouseY, chestsPanel.x, chestsPanel.y, chestsPanel.width, chestsPanel.height)
-					|| Render2D.hovered(mouseX, mouseY, seedsPanel.x, seedsPanel.y, seedsPanel.width, seedsPanel.height)) {
-				hoveredDescription = null;
-			}
-		} finally {
-			ScrollingText.endFutureRender();
+		layoutPanels();
+		for (FuturePanel panel : allPanels()) {
+			panel.render(g, mouseX, mouseY);
+			if (panel.hoveredModuleDescription != null) hoveredDescription = panel.hoveredModuleDescription;
+		}
+		chestsPanel.render(g, mouseX, mouseY);
+		seedsPanel.render(g, mouseX, mouseY);
+		searchPanel.render(g, mouseX, mouseY);
+		if (searchPanel.contains(mouseX, mouseY)) {
+			hoveredDescription = searchPanel.hoveredModuleDescription;
 		}
 		String toolbarLabel = FutureClickGuiToolbar.draw(g, mouseX, mouseY, width, height,
 				FutureClickGuiToolbar.CLICKGUI);
@@ -257,6 +325,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		ItemPickerPopup.render(g, mouseX, mouseY);
 		BrewQueuePopup.render(g, mouseX, mouseY);
 		PatternPopup.render(g, mouseX, mouseY);
+		drawNotice(g);
 		AreaPopup.render(g, mouseX, mouseY);
 		if (toolbarLabel != null && !BlockPickerPopup.isOpen() && !MobPickerPopup.isOpen()
 				&& !ItemPickerPopup.isOpen() && !BrewQueuePopup.isOpen() && !PatternPopup.isOpen() && !AreaPopup.isOpen()) {
@@ -268,6 +337,8 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		int w = Render2D.width(text);
 		int x = mouseX + 10;
 		if (x + w + 6 > width) x = mouseX - w - 12;
+		x = Math.clamp(x, 3, Math.max(3, width - w - 3));
+		mouseY = Math.clamp(mouseY < 26 ? mouseY + 17 : mouseY - 18, 7, Math.max(7, height - 8));
 		Render2D.rect(g, x - 3, mouseY - 7, w + 6, 15, FuturePalette.chromeSurface(208));
 		g.outline(x - 3, mouseY - 7, w + 6, 15, ColorUtil.withAlpha(FuturePalette.accent(), 212));
 		Render2D.textNoShadow(g, text, x, mouseY - 4, 0xFFF2E8E8);
@@ -293,14 +364,13 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	protected boolean scroll(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (BlockPickerPopup.mouseScrolled(scrollY, height) || MobPickerPopup.mouseScrolled(scrollY)
 				|| BrewQueuePopup.mouseScrolled(scrollY) || ItemPickerPopup.mouseScrolled(scrollY)
 				|| PatternPopup.mouseScrolled(scrollY) || AreaPopup.mouseScrolled(scrollY)) return true;
-		// Seed Finder and Chests are drawn over the others, so they hear the wheel first
+		if (searchPanel.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		if (seedsPanel.content.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		if (chestsPanel.content.mouseScrolled(mouseX, mouseY, scrollY)) return true;
-		if (searchPanel.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		for (FuturePanel panel : allPanels()) {
 			if (panel.mouseScrolled(mouseX, mouseY, scrollY)) return true;
 		}
@@ -308,7 +378,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+	protected boolean click(MouseButtonEvent event, boolean doubleClick) {
 		double x = event.x(), y = event.y();
 		int toolbarButton = FutureClickGuiToolbar.buttonAt(x, y, width, height);
 		if (toolbarButton >= 0) {
@@ -325,6 +395,20 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 				|| PatternPopup.mouseClicked(x, y, event.button(), width, height)
 				|| AreaPopup.mouseClicked(x, y, event.button(), width, height)
 				|| ItemPickerPopup.mouseClicked(x, y, event.button(), width, height)) return true;
+		if (searchPanel.contains(x, y)) {
+			seedsPanel.content.unfocus();
+			chestsPanel.content.unfocus();
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && searchPanel.headerHovered(x, y)) {
+				searchPanel.unfocus();
+				chestsPanel.content.unfocus();
+				draggingSearchPanel = true;
+				dragOffsetX = (int) x - searchPanel.x;
+				dragOffsetY = (int) y - searchPanel.y;
+				return true;
+			}
+			return searchPanel.mouseClicked(x, y, event.button());
+		}
+		searchPanel.unfocus();
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			if (seedsPanel.widthToggleHovered(x, y)) {
 				seedsWide = !seedsWide;
@@ -363,14 +447,6 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 				dragOffsetY = (int) y - chestsPanel.y;
 				return true;
 			}
-			if (searchPanel.headerHovered(x, y)) {
-				searchPanel.unfocus();
-				chestsPanel.content.unfocus();
-				draggingSearchPanel = true;
-				dragOffsetX = (int) x - searchPanel.x;
-				dragOffsetY = (int) y - searchPanel.y;
-				return true;
-			}
 			for (FuturePanel panel : allPanels()) {
 				if (panel.headerHovered(x, y)) {
 					searchPanel.unfocus();
@@ -386,15 +462,14 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			searchPanel.unfocus();
 			return true;
 		}
-		if (searchPanel.mouseClicked(x, y, event.button())) return true;
 		for (FuturePanel panel : allPanels()) {
 			if (panel.mouseClicked(x, y, event.button())) return true;
 		}
-		return super.mouseClicked(event, doubleClick);
+		return false;
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+	protected boolean drag(MouseButtonEvent event, double dragX, double dragY) {
 		double x = event.x(), y = event.y();
 		if (BlockPickerPopup.mouseDragged(x, y, width, height) || MobPickerPopup.mouseDragged(x, y, width, height)
 				|| ItemPickerPopup.mouseDragged(x, y, width, height) || BrewQueuePopup.mouseDragged(x, y, width, height)
@@ -424,7 +499,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
+	protected boolean release(MouseButtonEvent event) {
 		BlockPickerPopup.mouseReleased();
 		MobPickerPopup.mouseReleased();
 		ItemPickerPopup.mouseReleased();
@@ -439,11 +514,11 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		chestsPanel.content.mouseReleased(event.x(), event.y());
 		searchPanel.mouseReleased();
 		for (FuturePanel panel : allPanels()) panel.mouseReleased();
-		return super.mouseReleased(event);
+		return false;
 	}
 
 	@Override
-	public boolean charTyped(CharacterEvent event) {
+	protected boolean type(CharacterEvent event) {
 		if (BlockPickerPopup.isOpen()) return BlockPickerPopup.charTyped(event);
 		if (ItemPickerPopup.isOpen()) return ItemPickerPopup.charTyped(event);
 		if (BrewQueuePopup.isOpen()) return BrewQueuePopup.charTyped(event);
@@ -451,11 +526,11 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		if (chestsPanel.content.charTyped(event)) return true;
 		if (searchPanel.charTyped(event)) return true;
 		for (FuturePanel panel : allPanels()) if (panel.charTyped(event)) return true;
-		return BindComponent.recentlyBound() || super.charTyped(event);
+		return BindComponent.recentlyBound();
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent event) {
+	protected boolean key(KeyEvent event) {
 		if (BlockPickerPopup.isOpen()) {
 			if (BlockPickerPopup.keyPressed(event)) return true;
 			if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) BlockPickerPopup.close();
@@ -483,6 +558,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		}
 		if (seedsPanel.content.keyPressed(event)) return true;
 		if (chestsPanel.content.keyPressed(event)) return true;
+		if (event.key() == InputConstants.KEY_F && event.hasControlDown() && searchPanel.typing()) { searchPanel.focus(); return true; }
 		if (searchPanel.keyPressed(event)) return true;
 		for (FuturePanel panel : allPanels()) if (panel.keyPressed(event)) return true;
 		if (event.key() == InputConstants.KEY_F && event.hasControlDown()) {
@@ -497,7 +573,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			onClose();
 			return true;
 		}
-		return super.keyPressed(event);
+		return false;
 	}
 
 	/** Used by InventoryMove so focused HEX/RGB and string fields still own WASD. */
@@ -729,41 +805,41 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 	/** A compact Future column whose first row is an editor and whose remaining rows are matches. */
 	private static final class FutureSearchPanel {
 		private final TextBox input = new TextBox();
-		private final List<FutureModule> allModules = new ArrayList<>();
-		private final List<FutureModule> matches = new ArrayList<>();
+		private FutureModule detail;
 		private int x, y, width, height, scroll;
+		private final GuiMotion.Scroll wheel = new GuiMotion.Scroll();
 		private boolean focused;
 		private boolean draggingText;
 		private String hoveredModuleDescription;
+		private final SearchResults results = new SearchResults(hit -> {
+			detail = new FutureModule(hit.module(), hit.setting());
+			int target = detail.reveal(hit.setting());
+			wheel.jump(target <= ROW_H ? 0 : Math.max(0, target - Math.clamp((height - MIN_LIST_HEIGHT) / 3, 0, 45)));
+			unfocus();
+		});
 
-		FutureSearchPanel(List<Module> modules) {
-			for (Module module : modules) allModules.add(new FutureModule(module));
-			input.onChange(() -> {
-				scroll = 0;
-				refreshMatches();
-			});
-			refreshMatches();
+		FutureSearchPanel() {
+			input.onChange(() -> results.update(input.text()));
 		}
 
-		private void refreshMatches() {
-			matches.clear();
-			String query = input.text().toLowerCase(Locale.ROOT).trim();
-			if (query.isEmpty()) return;
-			for (FutureModule candidate : allModules) {
-				Module module = candidate.module;
-				if (module.getName().toLowerCase(Locale.ROOT).contains(query)
-						|| module.getCategory().displayName().toLowerCase(Locale.ROOT).contains(query)
-						|| module.getDescription().toLowerCase(Locale.ROOT).contains(query)) {
-					matches.add(candidate);
-				}
-			}
+		boolean active() { return focused || !input.isEmpty(); }
+		boolean contains(double mx, double my) { return Render2D.hovered(mx, my, x, y, width, height); }
+
+		void setBounds(int left, int top, int baseWidth, int screenWidth, int screenHeight) {
+			results.update(input.text());
+			int available = active() ? Math.max(baseWidth, screenWidth - 32) : screenWidth;
+			width = active() ? Math.min(available, 2 * baseWidth + GAP) : baseWidth;
+			x = Math.clamp(left, 0, Math.max(0, available - width));
+			y = Math.clamp(top, 0, Math.max(0, screenHeight - (active() ? 105 : HEADER_H)));
+			int content = input.text().isBlank() ? 0 : results.detail() ? detail.height() : results.contentHeight();
+			height = HEADER_H + ROW_H + 2 + content;
 		}
 
-		void setBounds(int x, int y, int width, int screenWidth, int screenHeight) {
-			this.width = width;
-			this.x = Math.clamp(x, 0, Math.max(0, screenWidth - width));
-			this.y = Math.clamp(y, 0, Math.max(0, screenHeight - HEADER_H));
-			this.height = Math.min(HEADER_H + 2 + contentHeight(), Math.max(55, screenHeight - this.y - PANEL_BOTTOM));
+		void fit(Box slot, int available) {
+			width = slot.width();
+			x = slot.x();
+			y = slot.y();
+			height = Math.min(height, available);
 		}
 
 		boolean headerHovered(double mouseX, double mouseY) {
@@ -777,29 +853,9 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			searchPosition.y = this.y;
 		}
 
-		private int contentHeight() {
-			return ROW_H + resultContentHeight();
-		}
-
-		private int resultContentHeight() {
-			if (!input.isEmpty() && matches.isEmpty()) return ROW_H;
-			int total = 0;
-			for (FutureModule module : matches) total += module.height();
-			return total;
-		}
-
-		private int maxScroll() {
-			int resultViewHeight = Math.max(0, height - HEADER_H - 2 - ROW_H);
-			return Math.max(0, resultContentHeight() - resultViewHeight);
-		}
-
-		private int inputY() {
-			return y + HEADER_H + 1;
-		}
-
-		private int resultY() {
-			return inputY() + ROW_H - scroll;
-		}
+		private int inputY() { return y + HEADER_H + 1; }
+		private int resultTop() { return inputY() + ROW_H; }
+		private int maxScroll() { return Math.max(0, detail.height() - (y + height - 1 - resultTop())); }
 
 		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 			hoveredModuleDescription = null;
@@ -807,124 +863,119 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			int accent = futureColor();
 			int outline = ColorUtil.withAlpha(accent, 212);
 			g.outline(x, y, width, height, outline);
-			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, futurePanelBody());
+			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, active() ? FuturePalette.chromeSurface(251) : futurePanelBody());
 			Render2D.rect(g, x + 1, y + 1, width - 2, HEADER_H - 1, ColorUtil.withAlpha(accent, 135));
 			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
-			String amount = "[" + matches.size() + "]";
+			String amount = results.detail() ? detail.module.getName() : "[" + results.count() + "]";
 			ScrollingText.draw(g, "Search", x + 5, y + 2,
 					width - Render2D.width(amount) - 11, Theme.text);
 			Render2D.textNoShadow(g, amount, x + width - Render2D.width(amount) - 3, y + 2, Theme.text);
 
-			int viewTop = y + HEADER_H + 1;
-			int viewBottom = y + height - 1;
-			scroll = Math.clamp(scroll, 0, maxScroll());
 			int fieldY = inputY();
-			boolean fieldHovered = Render2D.hovered(mouseX, mouseY, x + 1, fieldY, width - 2, ROW_H);
-			if (focused || fieldHovered) {
+			boolean fieldHover = Render2D.hovered(mouseX, mouseY, x + 1, fieldY, width - 2, ROW_H);
+			if (focused || fieldHover) {
 				Render2D.rect(g, x + 1, fieldY, width - 2, ROW_H - 1,
 						ColorUtil.withAlpha(focused ? accent : Theme.text, focused ? 54 : 24));
 			}
+			if (fieldHover) hoveredModuleDescription = active() ? results.fieldHint(x + width - 2, mouseX) : "Search modules and settings";
 			Render2D.rect(g, x + 1, fieldY + ROW_H - 1, width - 2, 1, FuturePalette.seam(150));
-			input.render(g, x + 6, fieldY + 3, width - 12, focused, "Search...");
+			int tabs = active() ? results.drawTabs(g, x + width - 2, fieldY + 3) : 0;
+			input.render(g, x + 6, fieldY + 3, width - 12 - tabs - (results.detail() ? 40 : 0), focused, "Search...");
+			if (results.detail()) Render2D.textNoShadow(g, "< Back", x + width - 40, fieldY + 3, accent);
 
-			int rowY = resultY();
-			int resultTop = viewTop + ROW_H;
-			if (resultTop < viewBottom) {
-				g.enableScissor(x + 1, resultTop, x + width - 1, viewBottom);
-				if (!input.isEmpty() && matches.isEmpty()) {
-					String empty = "No matches";
-					Render2D.textNoShadow(g, empty, x + (width - Render2D.width(empty)) / 2, rowY + 3, Theme.textDim);
-				} else {
-					for (FutureModule module : matches) {
-						module.setBounds(x + 1, rowY, width - 2);
-						module.render(g, mouseX, mouseY);
-						if (module.titleHovered(mouseX, mouseY)) hoveredModuleDescription = module.module.getDescription();
-						rowY += module.height();
-					}
+			int top = resultTop();
+			int bottom = y + height - 1;
+			if (top >= bottom) return;
+			g.enableScissor(x + 1, top, x + width - 1, bottom);
+			if (!results.detail()) {
+				String hint = results.draw(g, x + 1, top, width - 2, bottom - top, mouseX, mouseY, true);
+				if (hint != null) hoveredModuleDescription = hint;
+			} else {
+				scroll = wheel.display(maxScroll());
+				detail.setBounds(x + 1, top - scroll, width - 2);
+				detail.render(g, mouseX, mouseY);
+				if (mouseY >= top && mouseY < bottom) {
+					if (detail.tools.hint != null) hoveredModuleDescription = detail.tools.hint;
+					else if (detail.titleHovered(mouseX, mouseY)) hoveredModuleDescription = detail.module.getDescription();
 				}
-				g.disableScissor();
+				if (maxScroll() > 0) {
+					int h = bottom - top;
+					int thumb = Math.min(h, Math.max(10, h * h / detail.height()));
+					Render2D.rect(g, x + width - 2, top + (h - thumb) * scroll / maxScroll(), 2, thumb, outline);
+				}
 			}
-
-			if (maxScroll() > 0) {
-				int viewH = viewBottom - resultTop;
-				int thumbH = Math.max(10, viewH * viewH / resultContentHeight());
-				int thumbY = resultTop + (viewH - thumbH) * scroll / maxScroll();
-				Render2D.rect(g, x + width - 2, resultTop, 2, viewH, ColorUtil.withAlpha(Theme.borderDark, 190));
-				Render2D.rect(g, x + width - 2, thumbY, 2, thumbH, outline);
-			}
+			g.disableScissor();
 		}
 
-		boolean mouseClicked(double mouseX, double mouseY, int button) {
-			if (!Render2D.hovered(mouseX, mouseY, x, y, width, height)) {
+		boolean mouseClicked(double mx, double my, int button) {
+			if (!contains(mx, my)) {
 				unfocus();
 				return false;
 			}
-			int fieldY = inputY();
-			if (button == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mouseX, mouseY, x + 1, fieldY, width - 2, ROW_H)) {
+			if (button == InputConstants.MOUSE_BUTTON_LEFT && my >= inputY() && my < resultTop()) {
+				if (results.detail() && mx >= x + width - 42) {
+					results.back();
+					focused = true;
+					return true;
+				}
+				boolean showTabs = active();
 				focused = true;
-				input.click(mouseX - (x + 6));
+				if (showTabs && results.clickTab(input, x + width - 2, mx)) return true;
+				input.click(mx - (x + 6));
 				draggingText = true;
 				return true;
 			}
 			unfocus();
-			int resultTop = inputY() + ROW_H;
-			if (mouseY < resultTop || mouseY >= y + height - 1) return true;
-			int rowY = resultY();
-			for (FutureModule module : matches) {
-				module.setBounds(x + 1, rowY, width - 2);
-				if (module.mouseClicked(mouseX, mouseY, button)) return true;
-				rowY += module.height();
+			if (my >= resultTop() && my < y + height - 1) {
+				if (results.detail()) detail.mouseClicked(mx, my, button);
+				else results.click(x + 1, resultTop(), width - 2, mx, my, button, true);
 			}
 			return true;
 		}
 
-		boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-			if (!Render2D.hovered(mouseX, mouseY, x, y, width, height)) return false;
-			int rowY = resultY();
-			for (FutureModule module : matches) {
-				module.setBounds(x + 1, rowY, width - 2);
-				if (module.mouseScrolled(mouseX, mouseY, amount)) return true;
-				rowY += module.height();
+		boolean mouseScrolled(double mx, double my, double amount) {
+			if (!contains(mx, my)) return false;
+			if (!results.detail()) results.scroll(amount);
+			else if (my < resultTop() || !detail.mouseScrolled(mx, my, amount)) {
+				wheel.move(-(int) (amount * 20), maxScroll());
 			}
-			scroll = Math.clamp(scroll - (int) (amount * 20), 0, maxScroll());
 			return true;
 		}
 
-		void mouseDragged(double mouseX, double mouseY) {
-			if (draggingText) input.drag(mouseX - (x + 6));
-			else for (FutureModule module : matches) module.mouseDragged(mouseX, mouseY);
+		void mouseDragged(double mx, double my) {
+			if (draggingText) input.drag(mx - (x + 6));
+			else if (results.detail()) detail.mouseDragged(mx, my);
 		}
 
 		void mouseReleased() {
 			draggingText = false;
-			for (FutureModule module : matches) module.mouseReleased();
+			if (results.detail()) detail.mouseReleased();
 		}
 
 		boolean charTyped(CharacterEvent event) {
 			if (focused) return BindComponent.recentlyBound() || input.charTyped(event);
-			for (FutureModule module : matches) if (module.charTyped(event)) return true;
-			return false;
+			return results.detail() && detail.charTyped(event);
 		}
 
 		boolean keyPressed(KeyEvent event) {
-			if (focused) {
-				if (input.keyPressed(event)) return true;
-				if (event.key() == InputConstants.KEY_ESCAPE) {
-					if (!input.isEmpty()) {
-						input.clear();
-						return true;
-					}
-					focused = false;
-					return false;
-				}
-				if (event.key() == InputConstants.KEY_RETURN) {
-					focused = false;
-					return true;
-				}
+			if (!focused && results.detail() && detail.keyPressed(event)) return true;
+			if (results.detail() && event.key() == InputConstants.KEY_ESCAPE) {
+				results.back();
+				focused = true;
 				return true;
 			}
-			for (FutureModule module : matches) if (module.keyPressed(event)) return true;
-			return false;
+			if (!focused) return false;
+			if (results.key(event.key()) || input.keyPressed(event)) return true;
+			if (event.key() == InputConstants.KEY_ESCAPE) {
+				if (input.isEmpty()) {
+					unfocus();
+					return false;
+				}
+				input.clear();
+			} else if (event.key() == InputConstants.KEY_RETURN) {
+				unfocus();
+			}
+			return true;
 		}
 
 		void focus() {
@@ -938,9 +989,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		}
 
 		boolean typing() {
-			if (focused) return true;
-			for (FutureModule module : matches) if (module.typing()) return true;
-			return false;
+			return focused || results.detail() && detail.typing();
 		}
 	}
 
@@ -954,6 +1003,9 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		private final List<FutureModule> blockModules = new ArrayList<>();
 		private BlockScene blockScene;
 		private int x, y, width, height, scroll;
+		private final GuiMotion.Scroll wheel = new GuiMotion.Scroll();
+		private Box slot;
+		private int sceneHeight;
 		private String hoveredModuleDescription;
 
 		FuturePanel(Category category, List<Module> modules, RenderPreview preview) {
@@ -986,13 +1038,9 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		}
 
 		private int previewHeight() {
-			return preview == null ? 0 : sceneHeight() + sceneTabsHeight();
+			return preview == null ? 0 : sceneHeight + sceneTabsHeight();
 		}
 
-		/** The viewport itself: taller when the panel is double wide, so the scene grows both ways. */
-		private int sceneHeight() {
-			return previewWide ? PREVIEW_WIDE_H : PREVIEW_H;
-		}
 
 		/** The width switch where the other panels show their module count. */
 		private static final String NARROW = "><", WIDE = "<>";
@@ -1012,12 +1060,14 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			return y + HEADER_H + 1 + previewHeight();
 		}
 
-		void setBounds(int x, int y, int width, int screenWidth, int screenHeight) {
-			this.width = width;
-			this.x = Math.clamp(x, 0, Math.max(0, screenWidth - width));
-			this.y = Math.clamp(y, 0, Math.max(0, screenHeight - HEADER_H));
-			this.height = Math.min(HEADER_H + 2 + previewHeight() + contentHeight(),
-					Math.max(55 + previewHeight(), screenHeight - this.y - PANEL_BOTTOM));
+		void fit(int available) {
+			x = slot.x();
+			y = slot.y();
+			width = slot.width();
+			// Leave room for scrolling below the live scene even on a short column.
+			int normal = width > PANEL_W ? PREVIEW_WIDE_H : PREVIEW_H;
+			sceneHeight = Math.clamp(available - HEADER_H - 2 - sceneTabsHeight() - 3 * ROW_H, MIN_SCENE_HEIGHT, normal);
+			height = Math.min(HEADER_H + 2 + previewHeight() + contentHeight(), available);
 		}
 
 		boolean headerHovered(double mouseX, double mouseY) {
@@ -1063,26 +1113,29 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			}
 			int sceneY = y + HEADER_H + 3 + sceneTabsHeight();
 			if (showingBlocks()) {
-				blockScene.render(g, x + 3, sceneY, width - 6, sceneHeight() - 4, mouseX, mouseY);
+				blockScene.render(g, x + 3, sceneY, width - 6, sceneHeight - 4, mouseX, mouseY);
 			} else if (preview != null) {
-				preview.render(g, x + 3, sceneY, width - 6, sceneHeight() - 4, mouseX, mouseY);
+				preview.render(g, x + 3, sceneY, width - 6, sceneHeight - 4, mouseX, mouseY);
 			}
 			int viewTop = rowsTop();
 			int viewBottom = y + height - 1;
-			scroll = Math.clamp(scroll, 0, maxScroll());
+			scroll = wheel.display(maxScroll());
 			g.enableScissor(x + 1, viewTop, x + width - 1, viewBottom);
 			int rowY = viewTop - scroll;
 			for (FutureModule module : rows()) {
 				module.setBounds(x + 1, rowY, width - 2);
 				module.render(g, mouseX, mouseY);
-				if (module.titleHovered(mouseX, mouseY)) hoveredModuleDescription = module.module.getDescription();
+				if (mouseY >= viewTop && mouseY < viewBottom) {
+					if (module.tools.hint != null) hoveredModuleDescription = module.tools.hint;
+					else if (module.titleHovered(mouseX, mouseY)) hoveredModuleDescription = module.module.getDescription();
+				}
 				rowY += module.height();
 			}
 			g.disableScissor();
 
 			if (maxScroll() > 0) {
 				int viewH = viewBottom - viewTop;
-				int thumbH = Math.max(10, viewH * viewH / contentHeight());
+				int thumbH = Math.min(viewH, Math.max(10, viewH * viewH / contentHeight()));
 				int thumbY = viewTop + (viewH - thumbH) * scroll / maxScroll();
 				Render2D.rect(g, x + width - 2, viewTop, 2, viewH, ColorUtil.withAlpha(Theme.borderDark, 190));
 				Render2D.rect(g, x + width - 2, thumbY, 2, thumbH, outline);
@@ -1116,13 +1169,14 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 				boolean blocks = mouseX >= x + 1 + (width - 2) / 2;
 				if (blocks != previewBlocks) {
 					previewBlocks = blocks;
+					wheel.jump(0);
 					scroll = 0; // the other scene's rows are a different list
 				}
 				return true;
 			}
 			if (showingBlocks() ? blockScene.mouseClicked(mouseX, mouseY, button)
 					: preview != null && preview.mouseClicked(mouseX, mouseY, button)) return true;
-			if (mouseY < rowsTop()) return true;
+			if (mouseY < rowsTop() || mouseY >= y + height - 1) return true;
 			int rowY = rowsTop() - scroll;
 			for (FutureModule module : rows()) {
 				module.setBounds(x + 1, rowY, width - 2);
@@ -1137,10 +1191,10 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			int rowY = rowsTop() - scroll;
 			for (FutureModule module : rows()) {
 				module.setBounds(x + 1, rowY, width - 2);
-				if (module.mouseScrolled(mouseX, mouseY, amount)) return true;
+				if (mouseY >= rowsTop() && module.mouseScrolled(mouseX, mouseY, amount)) return true;
 				rowY += module.height();
 			}
-			scroll = Math.clamp(scroll - (int) (amount * 20), 0, maxScroll());
+			wheel.move(-(int) (amount * 20), maxScroll());
 			return true;
 		}
 
@@ -1161,38 +1215,28 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 
 	private static final class FutureModule {
 		private final Module module;
-		private final List<GuiComponent> components = new ArrayList<>();
+		private final List<GuiComponent> components;
+		private final RowTools tools;
+		private final GuiMotion enabled = new GuiMotion(105);
+		private final GuiMotion highlight = new GuiMotion(90);
+		private final GuiMotion fold = new GuiMotion(120, 0);
 		private boolean expanded;
 		private boolean listeningForBind;
 		private int x, y, width;
 
 		FutureModule(Module module) {
-			this.module = module;
-			for (Setting<?> setting : module.getSettings()) {
-				GuiComponent component = componentFor(setting);
-				if (component != null) { component.owns(setting); components.add(component); }
-			}
+			this(module, null);
 		}
 
-		private static GuiComponent componentFor(Setting<?> setting) {
-			return switch (setting) {
-				case ActionSetting s -> new ActionComponent(s);
-				case PreviewSetting s -> new PreviewComponent(s);
-				case unlucky.utility.client.settings.GroupSetting s -> new unlucky.utility.client.gui.clickgui.component.GroupComponent(s);
-				case unlucky.utility.client.settings.ToggleGroupSetting s -> new unlucky.utility.client.gui.clickgui.component.ToggleGroupComponent(s);
-				case BooleanSetting s -> new BooleanComponent(s);
-				case NumberSetting s -> new SliderComponent(s);
-				case ModeSetting s -> new ModeComponent(s);
-				case ColorSetting s -> new ColorComponent(s);
-				case KeybindSetting s -> new BindComponent(s);
-				case unlucky.utility.client.settings.BlockListSetting s -> new unlucky.utility.client.gui.clickgui.component.BlockListComponent(s);
-				case unlucky.utility.client.settings.ItemListSetting s -> new unlucky.utility.client.gui.clickgui.component.ItemListComponent(s);
-				case unlucky.utility.client.settings.BrewQueueSetting s -> new unlucky.utility.client.gui.clickgui.component.BrewQueueComponent(s);
-				case unlucky.utility.client.settings.PatternSetting s -> new unlucky.utility.client.gui.clickgui.component.PatternComponent(s);
-				case unlucky.utility.client.settings.StringSetting s -> new unlucky.utility.client.gui.clickgui.component.StringComponent(s);
-				case unlucky.utility.client.settings.StringListSetting s -> new unlucky.utility.client.gui.clickgui.component.StringListComponent(s);
-				default -> null;
-			};
+		FutureModule(Module module, Setting<?> target) {
+			this.module = module;
+			this.components = ModuleComponents.create(module, target);
+			this.tools = new RowTools(module);
+		}
+
+		int reveal(Setting<?> target) {
+			expanded = true;
+			return target == null ? 0 : ROW_H + tools.reveal(components, target);
 		}
 
 		void setBounds(int x, int y, int width) { this.x = x; this.y = y; this.width = width; }
@@ -1207,43 +1251,55 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 			boolean hover = titleHovered(mouseX, mouseY);
 			int accent = futureColor();
-			if (module.isEnabled()) {
-				Render2D.rect(g, x, y, width, ROW_H - 1, futureEnabledFill(accent));
-			} else if (hover) {
-				Render2D.rect(g, x, y, width, ROW_H - 1, ColorUtil.withAlpha(Theme.text, 24));
+			float on = enabled.toward(module.isEnabled());
+			float over = highlight.toward(hover);
+			if (on > 0 || over > 0) {
+				int fill = ColorUtil.lerp(ColorUtil.withAlpha(Theme.text, Math.round(24 * over)), futureEnabledFill(accent), on);
+				Render2D.rect(g, x, y, width, ROW_H - 1, fill);
 			}
 			Render2D.rect(g, x, y + ROW_H - 1, width, 1, FuturePalette.seam(150));
-			ScrollingText.draw(g, module.getName(), x + 5, y + 3, width - 10,
-					module.isEnabled() ? accent : hover ? Theme.text : 0xFF7E7E7E);
+			int actions = tools.header(g, x + width - 2, y + 1, mouseX, hover, false);
+			ScrollingText.draw(g, module.getName(), x + 5, y + 3, width - 10 - actions,
+					ColorUtil.lerp(ColorUtil.lerp(0xFF7E7E7E, Theme.text, over), accent, on));
 			if (!expanded) return;
 
 			int rowY = y + ROW_H;
 			Render2D.rect(g, x, rowY, width, height() - ROW_H, futurePanelBody());
 			for (GuiComponent component : components) {
 				if (!component.isVisible()) continue;
-				component.setBounds(x + 5, rowY, width - 10);
+				component.setBounds(x + 5, rowY, width - 10 - RowTools.GUTTER);
+				tools.render(g, component.setting(), x + 5, rowY, width - 10, mouseX, mouseY);
 				component.render(g, mouseX, mouseY);
 				rowY += component.getHeight();
 			}
 			String bind = listeningForBind ? "Bind: [...]" : "Bind: " + BindComponent.keyName(module.getKeyBind());
-			ScrollingText.draw(g, bind, x + 5, rowY + 3, width - 10,
+			tools.render(g, module.bindSetting(), x + 5, rowY, width - 10, mouseX, mouseY);
+			ScrollingText.draw(g, bind, x + 5, rowY + 3, width - 10 - RowTools.GUTTER,
 					listeningForBind ? accent : Theme.textDim);
+			fold.reveal(g, x, y + ROW_H, width, rowY - y);
 		}
 
 		boolean mouseClicked(double mouseX, double mouseY, int button) {
 			if (titleHovered(mouseX, mouseY)) {
-				if (button == InputConstants.MOUSE_BUTTON_LEFT) { module.toggle(); return true; }
-				if (button == InputConstants.MOUSE_BUTTON_RIGHT && !components.isEmpty()) { expanded = !expanded; return true; }
+				if (tools.headerClick(x + width - 2, mouseX, button)) return true;
+				if (button == InputConstants.MOUSE_BUTTON_LEFT) { QuickAccess.toggle(module); return true; }
+				if (button == InputConstants.MOUSE_BUTTON_RIGHT && !components.isEmpty()) {
+					expanded = !expanded;
+					if (expanded) fold.snap(1);
+					return true;
+				}
 			}
 			if (!expanded) return false;
 			int rowY = y + ROW_H;
 			for (GuiComponent component : components) {
 				if (!component.isVisible()) continue;
-				component.setBounds(x + 5, rowY, width - 10);
-				if (component.mouseClicked(mouseX, mouseY, button)) return true;
+				component.setBounds(x + 5, rowY, width - 10 - RowTools.GUTTER);
+				if (tools.rowClick(component.setting(), x + 5, rowY, width - 10, mouseX, mouseY, button)
+						|| component.mouseClicked(mouseX, mouseY, button)) return true;
 				rowY += component.getHeight();
 			}
-			if (button == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mouseX, mouseY, x + 5, rowY, width - 10, ROW_H)) {
+			if (tools.rowClick(module.bindSetting(), x + 5, rowY, width - 10, mouseX, mouseY, button)) return true;
+			if (button == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mouseX, mouseY, x + 5, rowY, width - 10 - RowTools.GUTTER, ROW_H)) {
 				listeningForBind = !listeningForBind;
 				return true;
 			}
@@ -1255,7 +1311,7 @@ public class FutureClickGuiScreen extends Screen implements BlursBackground {
 			int rowY = y + ROW_H;
 			for (GuiComponent component : components) {
 				if (!component.isVisible()) continue;
-				component.setBounds(x + 5, rowY, width - 10);
+				component.setBounds(x + 5, rowY, width - 10 - RowTools.GUTTER);
 				if (component.mouseScrolled(mouseX, mouseY, amount)) return true;
 				rowY += component.getHeight();
 			}

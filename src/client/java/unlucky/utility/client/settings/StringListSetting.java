@@ -21,6 +21,7 @@ public class StringListSetting extends Setting<List<String>> {
 	}
 
 	public void setAll(Iterable<String> entries) {
+		beforeEdit();
 		value.clear();
 		for (String entry : entries) {
 			if (entry == null) continue;

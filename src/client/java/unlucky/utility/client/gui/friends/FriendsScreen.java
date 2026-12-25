@@ -23,6 +23,7 @@ import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.FriendManager;
 import unlucky.utility.client.util.MojangLookup;
+import unlucky.utility.client.util.PlayerSprite;
 import unlucky.utility.client.util.Render2D;
 
 /**
@@ -139,14 +140,13 @@ public class FriendsScreen extends Screen implements BlursBackground {
 					Render2D.rect(g, x, rowY, W - 2 * PAD, ROW_H, Theme.surface);
 				}
 				// chibi sprite icon (async-composed); flat face until it cooks
-				var sprite = unlucky.utility.client.util.PlayerSprite.get(entry.getKey());
+				var sprite = PlayerSprite.get(entry.getKey());
 				if (sprite != null) {
-					unlucky.utility.client.util.PlayerSprite.draw(g, sprite, x + 2, rowY + 2, ROW_H - 4);
+					PlayerSprite.draw(g, sprite, x + 2, rowY + 2, ROW_H - 4);
 				} else {
 					unlucky.utility.client.util.HeadRenderer.draw(g, entry.getKey(), x + 4, rowY + 6, 12);
 				}
-				int textX = x + 2 + (ROW_H - 4) * unlucky.utility.client.util.PlayerSprite.WIDTH
-						/ unlucky.utility.client.util.PlayerSprite.HEIGHT + 5;
+				int textX = x + 2 + PlayerSprite.widthAt(ROW_H - 4) + 5;
 				String mark = UnluckyClient.INSTANCE.modules
 						.get(unlucky.utility.client.module.modules.misc.Friends.class).markerText() + " ";
 				Render2D.textNoShadow(g, mark, textX, rowY + 8, FriendManager.COLOR);

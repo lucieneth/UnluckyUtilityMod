@@ -3,6 +3,10 @@ package unlucky.utility.client.gui.clickgui.component;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
+import unlucky.utility.client.settings.Setting;
+import unlucky.utility.client.ui.Theme;
+import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.Render2D;
 
 /** A row inside a ClickGUI panel. */
@@ -10,9 +14,32 @@ public abstract class GuiComponent {
 	protected int x;
 	protected int y;
 	protected int width;
-	private unlucky.utility.client.settings.Setting<?> owner;
+	private Setting<?> owner;
+	private boolean revealed;
+	private int restoreVersion;
+	private GuiMotion hover;
+
+	protected float hoverAmount(boolean over) {
+		if (hover == null) {
+			if (!over) return 0;
+			hover = new GuiMotion(90, 0);
+		}
+		return hover.toward(over);
+	}
+
+	protected int labelColor(float active, float hover) {
+		return ColorUtil.lerp(Theme.textDim, Theme.text, Math.max(active, hover * 0.5f));
+	}
+
+	public Setting<?> setting() { return owner; }
+	public void reveal() { revealed = true; }
+	protected void onRestore() {}
 
 	public void setBounds(int x, int y, int width) {
+		if (owner != null && restoreVersion != owner.restoreVersion()) {
+			restoreVersion = owner.restoreVersion();
+			onRestore();
+		}
 		this.x = x;
 		this.y = y;
 		this.width = width;
@@ -24,13 +51,13 @@ public abstract class GuiComponent {
 	 * subclasses don't have to do anything, which is why a new component type gets
 	 * conditional visibility for free.
 	 */
-	public void owns(unlucky.utility.client.settings.Setting<?> setting) {
+	public void owns(Setting<?> setting) {
 		this.owner = setting;
 	}
 
 	/** False while this row's setting is hidden by its condition; the row is then skipped entirely. */
 	public boolean isVisible() {
-		return owner == null || owner.isVisible();
+		return revealed || owner == null || owner.isVisible();
 	}
 
 	/**
@@ -42,7 +69,7 @@ public abstract class GuiComponent {
 		return false;
 	}
 
-	/** Current (possibly animated) height used for layout. */
+	/** Height shared by layout and input, independent of transitions. */
 	public abstract int getHeight();
 
 	public abstract void render(GuiGraphicsExtractor g, int mouseX, int mouseY);

@@ -22,8 +22,12 @@ public class NumberSetting extends Setting<Double> {
 
 	@Override
 	public void set(Double value) {
+		super.set(normalized(value));
+	}
+
+	public double normalized(double value) {
 		double stepped = Math.round(value / step) * step;
-		super.set(Math.clamp(stepped, min, max));
+		return Math.clamp(stepped, min, max);
 	}
 
 	public float getFloat() {

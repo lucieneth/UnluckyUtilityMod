@@ -80,10 +80,38 @@ public class BlockOutline extends Module {
 	public final BooleanSetting faceMarker = add(new BooleanSetting("Placement face marker",
 			"Highlight the exact face a block would be placed against", false));
 	public final BooleanSetting placementGhost = add(new BooleanSetting("Placement ghost",
-			"While holding a block, show it see-through where it would be placed, rotated the way "
-					+ "it would land", false));
+			"Preview the held block or bucket of water or lava where it would land", false));
 	public final NumberSetting ghostOpacity = add(new NumberSetting("Ghost opacity",
 			"How solid the placement ghost looks, in percent", 60, 20, 100, 5), placementGhost::get);
+	public final BooleanSetting invalidPlacement = add(new BooleanSetting("Invalid placement",
+			"Tint the ghost red when the held block cannot be placed", true), placementGhost::get);
+	public final BooleanSetting collisionHighlight = add(new BooleanSetting("Collision highlight",
+			"Outline the entity or occupied space preventing placement", true),
+			() -> placementGhost.get() && invalidPlacement.get());
+	public final BooleanSetting placementAnimation = add(new BooleanSetting("Placement animation",
+			"Briefly fade in and ease between adjacent targets", true), placementGhost::get);
+	public final BooleanSetting gravitySimulation = add(new BooleanSetting("Gravity simulation",
+			"Show a second, fainter block at the predicted landing spot", true), placementGhost::get);
+	public final BooleanSetting redstonePreview = add(new BooleanSetting("Redstone preview",
+			"Preview nearby dust connections without simulating circuit power", true), placementGhost::get);
+	public final BooleanSetting neighborUpdates = add(new BooleanSetting("Neighbor updates",
+			"Preview changes to adjacent fences, walls, panes and stairs", true), placementGhost::get);
+	public final BooleanSetting doubleChestPreview = add(new BooleanSetting("Double chest preview",
+			"Show the matching half when joining a chest", true), placementGhost::get);
+	public final BooleanSetting simulateFluids = add(new BooleanSetting("Simulate fluids",
+			"Predict nearby water and lava flow and where they turn to stone. Off shows just the source.",
+			true), placementGhost::get);
+	public final BooleanSetting animatedFlow = add(new BooleanSetting("Animated flow",
+			"Show the spread one step at a time as you aim, then hold the final preview", false),
+			() -> placementGhost.get() && simulateFluids.get());
+	public final NumberSetting fluidSpeed = add(new NumberSetting("Fluid speed",
+			"Playback speed for animated flow. 1 uses the world's normal tick delay.", 1, 0.5, 5, 0.5),
+			() -> placementGhost.get() && simulateFluids.get() && animatedFlow.get());
+	public final BooleanSetting fluidConsequences = add(new BooleanSetting("Fluid consequences",
+			"Outline torches, dust and other blocks the flow would displace", true),
+			() -> placementGhost.get() && simulateFluids.get());
+	public final BooleanSetting placementInfo = add(new BooleanSetting("Placement info",
+			"Show placement details and fluid totals beside the crosshair", false), placementGhost::get);
 
 	public BlockOutline() {
 		super("BlockOutline", "Restyles the selected-block outline", Category.RENDER,

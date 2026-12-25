@@ -131,6 +131,18 @@ public final class HudEntity {
 			armed.leftHandItemStack = net.minecraft.world.item.ItemStack.EMPTY;
 		}
 		float scale = fit.scale(x1 - x0, y1 - y0, x1 - x0, y1 - y0);
-		g.entity(state, scale, new Vector3f(0.0f, fit.centerY(), 0.0f), FLIP, null, x0, y0, x1, y1);
+		drawState(g, state, scale, fit.centerY(), x0, y0, x1, y1);
+	}
+
+	/** Entity pictures bypass the GUI pose. Apply the HUD's translation and uniform scale explicitly. */
+	public static void drawState(GuiGraphicsExtractor g, EntityRenderState state, float scale, float centerY,
+			int x0, int y0, int x1, int y1) {
+		var pose = g.pose();
+		int left = Math.round(pose.m00() * x0 + pose.m20());
+		int top = Math.round(pose.m11() * y0 + pose.m21());
+		int right = Math.round(pose.m00() * x1 + pose.m20());
+		int bottom = Math.round(pose.m11() * y1 + pose.m21());
+		if (right <= left || bottom <= top) return;
+		g.entity(state, scale * pose.m00(), new Vector3f(0.0f, centerY, 0.0f), FLIP, null, left, top, right, bottom);
 	}
 }

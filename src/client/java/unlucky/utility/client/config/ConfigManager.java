@@ -34,32 +34,65 @@ public final class ConfigManager {
 	/** Shipped in the jar; see {@link #applyBundledDefaults}. */
 	private static final String DEFAULT_CONFIG = "/assets/unlucky/default_config.json";
 
+	private final Path directory;
+	private final ConfigFiles files;
+	private String lastSaved;
+
+	public ConfigManager() {
+		this(FabricLoader.getInstance().getConfigDir().resolve("unlucky"));
+	}
+
+	ConfigManager(Path directory) {
+		this.directory = directory;
+		this.files = new ConfigFiles(directory);
+	}
+
 	/** Everything client-side lives under config/unlucky/: config, friends, cape cache. */
 	private Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("unlucky/config.json");
+		return directory.resolve("config.json");
 	}
 
 	/** Pre-2026-07 location; moved into the unlucky folder on first load, then unused. */
 	private Path legacyFile() {
-		return FabricLoader.getInstance().getConfigDir().resolve("unlucky.json");
+		return directory.resolveSibling("unlucky.json");
 	}
 
 	/** Where named profiles live; the active config stays {@code config.json} beside it. */
 	public Path configsDir() {
-		return FabricLoader.getInstance().getConfigDir().resolve("unlucky/configs");
+		return directory.resolve("configs");
 	}
 
-	public void save() {
+	public synchronized void save() {
 		try {
-			Files.createDirectories(file().getParent());
-			JsonObject root = toJson();
-			// Not part of toJson(): profiles get shared, and a seed gives away the world.
-			root.addProperty("seedFinderSeed", SeedPanel.savedSeed());
-			root.add("seedFinderSeeds", SeedPanel.savedSeeds());
-			Files.writeString(file(), GSON.toJson(root));
-		} catch (IOException e) {
+			JsonObject profile = toJson();
+			String json = GSON.toJson(profile);
+			if (lastSaved != null && !lastSaved.equals(json)) files.backup(lastSaved);
+			saveActive(profile, json);
+		} catch (IOException | RuntimeException e) {
 			UnluckyClientMod.LOGGER.error("Failed to save config", e);
 		}
+	}
+
+	private void saveActive(JsonObject profile, String json) throws IOException {
+		// Local fields stay out of shared profiles and the configuration history.
+		profile.addProperty("seedFinderSeed", SeedPanel.savedSeed());
+		profile.add("seedFinderSeeds", SeedPanel.savedSeeds());
+		UnluckyClient.INSTANCE.quickAccess.save(profile);
+		ConfigFiles.write(file(), GSON.toJson(profile));
+		lastSaved = json;
+	}
+
+	public java.util.List<Path> listBackups() {
+		try {
+			return files.list();
+		} catch (IOException e) {
+			UnluckyClientMod.LOGGER.error("Failed to list configuration backups", e);
+			return java.util.List.of();
+		}
+	}
+
+	public void exportProfile(Path destination) throws IOException {
+		ConfigFiles.write(destination, GSON.toJson(toJson()));
 	}
 
 	/** The full client state as one JsonObject — the active config and every profile share this shape. */
@@ -101,11 +134,12 @@ public final class ConfigManager {
 				widgetJson.addProperty("type", widget.getWidgetTypeId());
 				widgetJson.addProperty("displayName", widget.getDisplayName());
 			}
+			if (widget.editorGroup() != null) widgetJson.addProperty("group", widget.editorGroup());
 			widgetJson.addProperty("fx", widget.getFracX());
 			widgetJson.addProperty("fy", widget.getFracY());
 			JsonObject widgetSettings = new JsonObject();
 			for (Setting<?> setting : widget.settings()) {
-				widgetSettings.add(setting.getName(), serialize(setting));
+				widgetSettings.add(widget.settingKey(setting), serialize(setting));
 			}
 			widgetJson.add("settings", widgetSettings);
 			// Primary widgets deliberately retain their legacy name keys. A copy's
@@ -115,6 +149,40 @@ public final class ConfigManager {
 		root.add("hud", hud);
 		root.add("futureClickGui", FutureClickGuiScreen.positionsJson());
 		return root;
+	}
+
+	/** Capture first-install preferences once, before reading any user config. Do not
+	 * apply the profile itself here, since that also starts modules and changes the HUD. */
+	public void captureDefaults() {
+		JsonObject modules = new JsonObject();
+		try (InputStream in = ConfigManager.class.getResourceAsStream(DEFAULT_CONFIG)) {
+			if (in != null) {
+				JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+				if (root.has("modules")) modules = root.getAsJsonObject("modules");
+			}
+		} catch (IOException | RuntimeException e) {
+			UnluckyClientMod.LOGGER.warn("Using code defaults for setting resets", e);
+		}
+		for (Module module : UnluckyClient.INSTANCE.modules.all()) {
+			JsonObject entry = object(modules, module.getName());
+			JsonObject settings = entry == null ? null : object(entry, "settings");
+			for (Setting<?> setting : module.getSettings()) {
+				if (!setting.editable()) continue;
+				if (settings == null || !settings.has(setting.getName())) {
+					setting.captureDefault();
+					continue;
+				}
+				var original = setting.snapshot();
+				try {
+					deserialize(setting, settings.get(setting.getName()));
+					setting.captureDefault();
+				} catch (RuntimeException e) {
+					UnluckyClientMod.LOGGER.warn("Ignoring invalid default for {} / {}", module.getName(), setting.getName(), e);
+				} finally {
+					original.restore();
+				}
+			}
+		}
 	}
 
 	public void load() {
@@ -128,11 +196,14 @@ public final class ConfigManager {
 		}
 		if (!Files.exists(file())) {
 			applyBundledDefaults();
+			lastSaved = GSON.toJson(toJson());
 			return;
 		}
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
 			apply(root);
+			UnluckyClient.INSTANCE.quickAccess.load(root);
+			lastSaved = GSON.toJson(toJson());
 			if (root.has("seedFinderSeed")) {
 				SeedPanel.restoreSeed(root.get("seedFinderSeed").getAsString());
 			}
@@ -177,7 +248,7 @@ public final class ConfigManager {
 			Path profile = configsDir().resolve("basic.json");
 			if (!Files.exists(profile)) {
 				Files.createDirectories(configsDir());
-				Files.writeString(profile, json);
+				ConfigFiles.write(profile, json);
 			}
 			UnluckyClientMod.LOGGER.info("First run: applied the bundled default config");
 		} catch (Exception e) {
@@ -224,7 +295,7 @@ public final class ConfigManager {
 			Files.createDirectories(configsDir());
 			Path target = configsDir().resolve(safe + ".json");
 			boolean existed = Files.exists(target);
-			Files.writeString(target, GSON.toJson(toJson()));
+			exportProfile(target);
 			return safe + (existed ? " overwritten" : " saved");
 		} catch (IOException e) {
 			UnluckyClientMod.LOGGER.error("Failed to save profile {}", safe, e);
@@ -232,20 +303,98 @@ public final class ConfigManager {
 		}
 	}
 
-	/**
-	 * Loads a profile into the live client and makes it the active config (so a
-	 * relaunch keeps it — loading that doesn't survive a restart would read as
-	 * the load having silently failed). Works for any JSON in our shape, which is
-	 * what makes Import "copy the file in, then load it".
-	 */
 	public String loadProfile(Path profile) {
+		return switchProfile(profile, false);
+	}
+
+	public String importProfile(Path profile) {
+		return switchProfile(profile, true);
+	}
+
+	/** The exact reviewed input, independent of later edits to the source file or backup rotation. */
+	public static final class Preview {
+		private final Path path;
+		private final JsonObject data;
+		private final java.util.List<ConfigComparison.Change> changes;
+		private final java.util.BitSet selected = new java.util.BitSet();
+
+		private Preview(Path path, JsonObject data, JsonObject live) {
+			this.path = path;
+			this.data = data;
+			this.changes = ConfigComparison.compare(live, data);
+			selectAll(true);
+		}
+
+		public java.util.List<ConfigComparison.Change> changes() { return changes; }
+		public int count() { return selected.cardinality(); }
+		public boolean selected(int index) { return selected.get(index); }
+		public void selectAll(boolean on) { selected.set(0, changes.size(), on); }
+		public void toggle(int index) {
+			if (index >= 0 && index < changes.size()) selected.flip(index);
+		}
+	}
+
+	private static JsonObject readProfile(Path profile) throws IOException {
+		JsonObject data = JsonParser.parseString(Files.readString(profile)).getAsJsonObject();
+		if (object(data, "modules") == null && object(data, "hud") == null) {
+			throw new IllegalArgumentException("Missing modules or HUD");
+		}
+		migrate(data);
+		return data;
+	}
+
+	public Preview preview(Path profile) throws IOException {
+		return new Preview(profile, readProfile(profile), toJson());
+	}
+
+	public String confirm(Preview preview, boolean importing) {
+		if (preview.count() == preview.changes.size()) {
+			return switchProfile(preview.path, importing, preview.data.deepCopy());
+		}
+		if (preview.count() == 0) return "No changes selected";
+		// Start from current values, including edits made while the preview was open.
+		JsonObject merged = toJson();
+		preview.selected.stream().forEach(i -> preview.changes.get(i).applyTo().accept(merged));
+		return switchProfile(preview.path, importing, merged, preview.data.deepCopy());
+	}
+
+	private String switchProfile(Path profile, boolean importing) {
 		try {
-			apply(JsonParser.parseString(Files.readString(profile)).getAsJsonObject());
-			save();
+			return switchProfile(profile, importing, readProfile(profile));
+		} catch (IOException | RuntimeException e) {
+			UnluckyClientMod.LOGGER.error("Failed to read profile {}", profile, e);
+			return e instanceof IOException ? "§cConfig file operation failed" : "§cInvalid config";
+		}
+	}
+
+	/** Read before rotating so the oldest backup can itself be restored. */
+	private String switchProfile(Path profile, boolean importing, JsonObject next) {
+		return switchProfile(profile, importing, next, next);
+	}
+
+	private synchronized String switchProfile(Path profile, boolean importing, JsonObject next, JsonObject source) {
+		JsonObject previous = null;
+		try {
+			JsonObject live = toJson();
+			files.backup(GSON.toJson(live));
+			previous = live;
+			applyPrepared(next);
+			if (importing) {
+				// Never copy private fields (e.g. seeds) from an active config into a profile.
+				source.remove("seedFinderSeed");
+				source.remove("seedFinderSeeds");
+				source.remove("favoriteModules");
+				source.remove("recentModules");
+				source.remove("pinnedSettings");
+				ConfigFiles.write(configsDir().resolve(profile.getFileName()), GSON.toJson(source));
+			}
+			JsonObject active = toJson();
+			saveActive(active, GSON.toJson(active));
 			return profileName(profile) + " loaded";
 		} catch (Exception e) {
 			UnluckyClientMod.LOGGER.error("Failed to load profile {}", profile, e);
-			return "§cNot a valid config: " + profileName(profile);
+			if (previous != null) apply(previous);
+			return e instanceof IOException ? "§cConfig file operation failed" : "§cInvalid config";
 		}
 	}
 
@@ -260,8 +409,29 @@ public final class ConfigManager {
 	 * values alone, so configs from older versions apply cleanly.
 	 */
 	public void apply(JsonObject root) {
-		UnluckyClient client = UnluckyClient.INSTANCE;
+		migrate(root);
+		applyPrepared(root);
+	}
+
+	private static void migrate(JsonObject root) {
 		migrateSdlKeyCodes(root);
+		root.addProperty("keyCodes", "sdl");
+		if (root.has("modules")) {
+			JsonObject modules = root.getAsJsonObject("modules");
+			// 2026-07-10 rename: carry old "Cape" entries into "Capes" (self-heals
+			// on the next save, drop this once configs in the wild have cycled)
+			if (modules.has("Cape") && !modules.has("Capes")) {
+				modules.add("Capes", modules.get("Cape"));
+			}
+			migrateWeather(modules);
+			migrateNoSlow(modules);
+			migrateSpeed(modules);
+			migrateOffhandFallback(modules);
+		}
+	}
+
+	private void applyPrepared(JsonObject root) {
+		UnluckyClient client = UnluckyClient.INSTANCE;
 		if (root.has("clickGuiKey")) {
 			client.clickGuiKey = root.get("clickGuiKey").getAsInt();
 		}
@@ -277,15 +447,6 @@ public final class ConfigManager {
 
 		if (root.has("modules")) {
 			JsonObject modules = root.getAsJsonObject("modules");
-			// 2026-07-10 rename: carry old "Cape" entries into "Capes" (self-heals
-			// on the next save, drop this once configs in the wild have cycled)
-			if (modules.has("Cape") && !modules.has("Capes")) {
-				modules.add("Capes", modules.get("Cape"));
-			}
-			migrateWeather(modules);
-			migrateNoSlow(modules);
-			migrateSpeed(modules);
-			migrateOffhandFallback(modules);
 			for (Module module : client.modules.all()) {
 				if (!modules.has(module.getName())) {
 					continue;
@@ -325,8 +486,9 @@ public final class ConfigManager {
 				&& root.getAsJsonObject("modules").getAsJsonObject("HUD").has("settings")
 						? root.getAsJsonObject("modules").getAsJsonObject("HUD").getAsJsonObject("settings")
 						: null;
-		client.hud.clearDuplicates();
 		if (root.has("hud") && root.get("hud").isJsonObject()) {
+			client.hud.clearDuplicates();
+			for (HudWidget widget : client.hud.widgets()) widget.setEditorGroup(null);
 			JsonObject hud = root.getAsJsonObject("hud");
 			// Copies must exist before the ordinary settings pass below. Only types
 			// already registered as primary widgets can be reconstructed by HudManager.
@@ -348,15 +510,19 @@ public final class ConfigManager {
 					continue;
 				}
 				JsonObject widgetJson = hud.getAsJsonObject(configKey);
+				JsonElement group = widgetJson.get("group");
+				if (group != null && group.isJsonPrimitive() && group.getAsJsonPrimitive().isString()) {
+					widget.setEditorGroup(group.getAsString());
+				}
 				if (widgetJson.has("fx") && widgetJson.has("fy")) {
 					widget.setFractions(widgetJson.get("fx").getAsDouble(), widgetJson.get("fy").getAsDouble());
 				}
 				if (widgetJson.has("settings")) {
 					JsonObject settings = widgetJson.getAsJsonObject("settings");
 					for (Setting<?> setting : widget.settings()) {
-						if (settings.has(setting.getName())) {
-							deserialize(setting, settings.get(setting.getName()));
-						}
+						String key = widget.settingKey(setting);
+						if (!settings.has(key)) key = setting.getName();
+						if (settings.has(key)) deserialize(setting, settings.get(key));
 					}
 				} else if (widget.isPrimaryInstance()) {
 					applyLegacyWidgetSettings(widget, legacyHud);
@@ -570,14 +736,32 @@ public final class ConfigManager {
 				? parent.getAsJsonObject(name) : null;
 	}
 
+	/** Only shared presentation controls are portable across widget types. Use the
+	 * shared name even if a widget has a private setting with the same label. */
+	public static JsonObject widgetStyle(HudWidget source) {
+		JsonObject style = new JsonObject();
+		for (Setting<?> setting : source.settings()) {
+			if (source.isStyleSetting(setting)) style.add(setting.getName(), serialize(setting));
+		}
+		return style;
+	}
+
+	public static void applyWidgetStyle(HudWidget target, JsonObject style) {
+		for (Setting<?> setting : target.settings()) {
+			if (target.isStyleSetting(setting) && style.has(setting.getName())) {
+				deserialize(setting, style.get(setting.getName()));
+			}
+		}
+	}
+
 	/** Copies settings that share both a name and a concrete setting type. */
 	public static void copyCompatibleWidgetSettings(HudWidget source, HudWidget target) {
 		java.util.Map<String, Setting<?>> sourceSettings = new java.util.HashMap<>();
 		for (Setting<?> setting : source.settings()) {
-			sourceSettings.put(setting.getName(), setting);
+			sourceSettings.put(source.settingKey(setting), setting);
 		}
 		for (Setting<?> targetSetting : target.settings()) {
-			Setting<?> sourceSetting = sourceSettings.get(targetSetting.getName());
+			Setting<?> sourceSetting = sourceSettings.get(target.settingKey(targetSetting));
 			if (sourceSetting == null || sourceSetting.getClass() != targetSetting.getClass()) continue;
 			deserialize(targetSetting, serialize(sourceSetting));
 		}

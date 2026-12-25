@@ -3,6 +3,7 @@ package unlucky.utility.client.gui.clickgui.component;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
 import unlucky.utility.client.settings.NumberSetting;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.Render2D;
@@ -13,6 +14,7 @@ public class SliderComponent extends GuiComponent {
 
 	private final NumberSetting setting;
 	private boolean dragging;
+	private final GuiMotion fill = new GuiMotion(90);
 
 	public SliderComponent(NumberSetting setting) {
 		this.setting = setting;
@@ -27,12 +29,13 @@ public class SliderComponent extends GuiComponent {
 	public void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		String value = setting.display();
 		int valueWidth = Render2D.width(value);
-		ScrollingText.draw(g, setting.getName(), x, y + 2, width - valueWidth - 3, Theme.textDim);
+		ScrollingText.draw(g, setting.getName(), x, y + 2, width - valueWidth - 3,
+				labelColor(0, hoverAmount(dragging || hovered(mouseX, mouseY))));
 		ScrollingText.drawRight(g, value, x, y + 2, width, Theme.text);
 
 		int barY = y + 12;
 		int barHeight = 5;
-		float fraction = (float) ((setting.get() - setting.getMin()) / (setting.getMax() - setting.getMin()));
+		float fraction = fill.toward(fraction());
 		// recessed track with a 1px dark border
 		Render2D.rect(g, x - 1, barY - 1, width + 2, barHeight + 2, Theme.borderDark);
 		Render2D.rect(g, x, barY, width, barHeight, Theme.surface);
@@ -57,12 +60,18 @@ public class SliderComponent extends GuiComponent {
 	public void mouseDragged(double mouseX, double mouseY) {
 		if (dragging) {
 			applyMouse(mouseX);
+			// A click can ease the fill, but a drag follows the pointer exactly.
+			fill.snap(fraction());
 		}
 	}
 
 	@Override
 	public void mouseReleased() {
 		dragging = false;
+	}
+
+	private float fraction() {
+		return (float) ((setting.get() - setting.getMin()) / (setting.getMax() - setting.getMin()));
 	}
 
 	private void applyMouse(double mouseX) {
