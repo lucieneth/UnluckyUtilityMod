@@ -9,6 +9,15 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import unlucky.utility.client.UnluckyClient;
+import unlucky.utility.client.module.modules.render.Atlas;
+import unlucky.utility.client.util.waypoints.NavigationPin;
+import unlucky.utility.client.util.PerformanceMonitor;
+import unlucky.utility.client.gui.atlas.AtlasScreen;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
+import unlucky.utility.client.gui.configs.ConfigsScreen;
+import unlucky.utility.client.gui.console.ConsoleScreen;
+import unlucky.utility.client.gui.friends.FriendsScreen;
+import unlucky.utility.client.gui.hud.HudEditorScreen;
 import unlucky.utility.client.gui.clickgui.ClickGuiScreen;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiScreen;
 import unlucky.utility.client.gui.seeds.SeedWorld.Dimension;
@@ -33,6 +42,39 @@ public final class SeedFinderCheck {
 				}
 			});
 
+			var atlas = context.computeOnClient(mc -> UnluckyClient.INSTANCE.modules.get(Atlas.class));
+			boolean wasOn = atlas.isEnabled();
+			context.getInput().pressKey(atlas.getKeyBind());
+			context.waitFor(mc -> mc.gui.screen() instanceof unlucky.utility.client.gui.atlas.AtlasScreen, 60);
+			context.waitTicks(90);
+			context.runOnClient(mc -> PerformanceMonitor.start(false));
+			context.waitTicks(40);
+			context.runOnClient(mc -> {
+				PerformanceMonitor.stop();
+				var report = PerformanceMonitor.report();
+				var row = report.rows().stream().filter(r -> r.name().equals("Atlas")).findFirst().orElseThrow();
+				System.out.println("[atlas] map open, " + report.frames() + " frames, CPU ms " + row);
+			});
+			context.takeScreenshot("atlas-terrain");
+			click(context, 12, 75);
+			if (context.computeOnClient(mc -> NavigationPin.current() != null)) throw new AssertionError("Pin outside Atlas");
+			click(context, 60, 75);
+			var point = context.computeOnClient(mc -> NavigationPin.current());
+			if (point == null) throw new AssertionError("Atlas pin");
+			int headerY = context.computeOnClient(mc -> ClickGuiPalette.future() ? 36 : 44);
+			// At the test GUI size (427 x 240), zoom out around the center, then select the same pixel.
+			click(context, 288, headerY);
+			if (!context.computeOnClient(mc -> NavigationPin.current() == point)) throw new AssertionError("Header set a pin");
+			click(context, 60, 75);
+			if (!context.computeOnClient(mc -> NavigationPin.current().pos.getX() < point.pos.getX() - 50))
+				throw new AssertionError("Atlas zoom out");
+			click(context, 363, headerY);
+			context.waitFor(mc -> mc.gui.screen() == null, 30);
+			context.runOnClient(mc -> {
+				NavigationPin.clear();
+				mc.gui.setScreen(null);
+				atlas.setEnabledSilently(wasOn);
+			});
 			style(context, "Skeet");
 			context.runOnClient(mc -> ClickGuiScreen.selectSeeds());
 			context.setScreen(() -> ClickGuiScreen.create(null));
@@ -42,7 +84,36 @@ public final class SeedFinderCheck {
 					&& !SeedPanel.MAP.biomes().isEmpty() && !SeedPanel.MAP.loading(), 600);
 			context.waitTicks(5);
 			context.takeScreenshot("seed-finder-skeet");
-			context.getInput().pressKey(InputConstants.KEY_TAB);
+			// Exercise the real Biomes switch on the default 427 x 240 gametest layout.
+			boolean standard = context.computeOnClient(mc -> mc.gui.screen().width == 427 && mc.gui.screen().height == 240);
+			if (standard) {
+				click(context, 364, 160);
+				click(context, 206, 178);
+				if (!"#villages".equals(SeedPanel.MAP.selected())) throw new AssertionError("Structure filter");
+				click(context, 84, 216);
+			} else {
+				context.runOnClient(mc -> {
+					SeedPanel.MAP.select("#villages");
+					SeedPanel.MAP.findNearest(0, 0);
+				});
+			}
+			context.waitFor(mc -> SeedPanel.MAP.result() != null && !SeedPanel.MAP.sites().isEmpty(), 400);
+			if (!SeedPanel.MAP.result().found()) throw new AssertionError("Village search");
+			context.waitFor(mc -> !SeedPanel.MAP.loading(), 600);
+			context.waitTicks(3);
+			context.takeScreenshot("seed-villages");
+			if (standard) {
+				click(context, 231, 91);
+				if (!context.computeOnClient(mc -> NavigationPin.current() != null
+						&& NavigationPin.current().pos.getX() == SeedPanel.MAP.result().x()
+						&& NavigationPin.current().pos.getZ() == SeedPanel.MAP.result().z()))
+					throw new AssertionError("Pin must snap to village center");
+				context.runOnClient(mc -> NavigationPin.clear());
+				click(context, 364, 160);
+			} else {
+				context.runOnClient(mc -> SeedPanel.MAP.select(null));
+				context.getInput().pressKey(InputConstants.KEY_TAB);
+			}
 			context.getInput().typeChars("cherry");
 			context.getInput().pressKey(InputConstants.KEY_RETURN);
 			context.getInput().pressKey(InputConstants.KEY_RETURN);
@@ -55,6 +126,7 @@ public final class SeedFinderCheck {
 			context.waitTicks(5);
 			context.takeScreenshot("seed-finder-skeet-nearest");
 
+			checkPanels(context, atlas);
 			style(context, "Future");
 			context.setScreen(() -> ClickGuiScreen.create(null));
 			context.waitTicks(10);
@@ -104,6 +176,59 @@ public final class SeedFinderCheck {
 							+ real + ", Seed Finder says " + found);
 				}
 			}
+		}
+	}
+
+	private static void checkPanels(ClientGameTestContext context, Atlas atlas) {
+		var theme = UnluckyClient.INSTANCE.modules.get(ThemeModule.class);
+		var color = theme.futureColor.get();
+		var blur = theme.blur.get();
+		var opacity = theme.panelOpacity.get();
+		var dim = theme.backgroundDim.get();
+		try {
+			context.runOnClient(mc -> {
+				theme.futureColor.set(0xFF2CBCD4);
+				theme.blur.set(true);
+			});
+			style(context, "Future");
+			context.setScreen(() -> new AtlasScreen(atlas));
+			context.waitTicks(4);
+			if (!context.computeOnClient(mc -> ClickGuiPalette.accent1() == 0xFF2CBCD4
+					&& ClickGuiPalette.accent2() == 0xFF2CBCD4)) throw new AssertionError("Future colors");
+			context.takeScreenshot("atlas-future");
+			context.setScreen(FriendsScreen::new);
+			context.waitTicks(3);
+			context.takeScreenshot("friends-future");
+			context.setScreen(ConfigsScreen::new);
+			context.waitTicks(3);
+			context.takeScreenshot("configs-future");
+			context.runOnClient(mc -> {
+				theme.futureColor.set(0xFFDA506A);
+				theme.panelOpacity.set(85.0);
+				theme.backgroundDim.set(25.0);
+				theme.blur.set(false);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("configs-future-changed");
+			context.setScreen(ConsoleScreen::new);
+			context.waitTicks(3);
+			context.takeScreenshot("console-future");
+			context.setScreen(HudEditorScreen::new);
+			context.waitTicks(3);
+			context.takeScreenshot("hud-future");
+			context.setScreen(FriendsScreen::new);
+			style(context, "Skeet");
+			context.waitTicks(3);
+			context.takeScreenshot("friends-skeet");
+		} finally {
+			context.runOnClient(mc -> {
+				mc.gui.setScreen(null);
+				theme.futureColor.set(color);
+				theme.blur.set(blur);
+				theme.panelOpacity.set(opacity);
+				theme.backgroundDim.set(dim);
+				theme.clickGuiStyle.set("Skeet");
+			});
 		}
 	}
 

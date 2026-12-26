@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.chests;
 
+import unlucky.utility.client.gui.clickgui.FuturePalette;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -488,6 +489,7 @@ public final class ChestPanel {
 	// ------------------------------------------------------------------ drawing
 
 	private int fieldColor(boolean hover) {
+		if (style == Style.FUTURE) return hover ? ColorUtil.withAlpha(FuturePalette.accent(), 40) : FuturePalette.chromeSurface(110);
 		int color = hover ? Theme.surface : Theme.sidebar;
 		return style == Style.FUTURE ? ColorUtil.withAlpha(color, hover ? 150 : 110) : color;
 	}
@@ -534,9 +536,11 @@ public final class ChestPanel {
 		drawHeader(g, cm);
 
 		boolean typing = typing();
-		Render2D.rect(g, search.x() - 1, search.y() - 1, search.w() + 2, search.h() + 2,
+		boolean future = style == Style.FUTURE;
+		if (!future) Render2D.rect(g, search.x() - 1, search.y() - 1, search.w() + 2, search.h() + 2,
 				typing ? ColorUtil.withAlpha(accent, 200) : Theme.borderDark);
-		Render2D.rect(g, search.x(), search.y(), search.w(), search.h(), fieldColor(false));
+		Render2D.rect(g, search.x(), search.y(), search.w(), search.h(),
+				future && typing ? ColorUtil.withAlpha(accent, 54) : fieldColor(false));
 		SEARCH.render(g, search.x() + 4, search.y() + 4, search.w() - 8, typing, "Find an item...");
 
 		drawDimensions(g, mouseX, mouseY);
@@ -600,8 +604,9 @@ public final class ChestPanel {
 			String dimension = dimensions.get(i);
 			boolean active = dimension.equals(viewed);
 			boolean hover = Render2D.hovered(mouseX, mouseY, cellX, tabs.y(), cellW, tabs.h());
-			Render2D.rect(g, cellX, tabs.y(), cellW, tabs.h(), fieldColor(hover && !active));
-			if (active) {
+			Render2D.rect(g, cellX, tabs.y(), cellW, tabs.h(),
+					active && style == Style.FUTURE ? ColorUtil.withAlpha(accent, 90) : fieldColor(hover && !active));
+			if (active && style != Style.FUTURE) {
 				Render2D.rect(g, cellX, tabs.bottom() - 1, cellW, 1, accent);
 			}
 			String label = dimensionName(dimension);
@@ -612,7 +617,8 @@ public final class ChestPanel {
 			Render2D.textNoShadow(g, label, cellX + (cellW - Render2D.width(label)) / 2, textY,
 					active ? Theme.text : hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim);
 			if (i > 0) {
-				Render2D.rect(g, cellX, tabs.y() + 2, 1, tabs.h() - 4, Theme.borderDark);
+				if (style == Style.FUTURE) Render2D.rect(g, cellX, tabs.y(), 1, tabs.h(), FuturePalette.seam(150));
+				else Render2D.rect(g, cellX, tabs.y() + 2, 1, tabs.h() - 4, Theme.borderDark);
 			}
 		}
 	}
@@ -658,7 +664,10 @@ public final class ChestPanel {
 			}
 			ItemRow row = items.get(i);
 			boolean picked = row.id().equals(pickedItem);
-			if (picked) {
+			if (style == Style.FUTURE) {
+				if (picked) Render2D.rect(g, cx, cy, cellW, ITEM_H, ColorUtil.withAlpha(accent, 112));
+				else if (i == hoveredIndex) Render2D.rect(g, cx, cy, cellW, ITEM_H, ColorUtil.withAlpha(Theme.text, 24));
+			} else if (picked) {
 				Render2D.rect(g, cx, cy, cellW, ITEM_H, fieldColor(true));
 				Render2D.rect(g, cx, cy, 2, ITEM_H, accent);
 			} else if (i == hoveredIndex) {
@@ -676,8 +685,9 @@ public final class ChestPanel {
 			int barH = Math.max(viewH * viewH / contentH, 10);
 			int barY = results.y() + (viewH - barH) * scroll / Math.max(1, contentH - viewH);
 			int barX = results.right() - 2;
-			Render2D.rect(g, barX, results.y(), 2, viewH, ColorUtil.withAlpha(Theme.surface, 200));
-			Render2D.rect(g, barX, barY, 2, barH, accent);
+			Render2D.rect(g, barX, results.y(), 2, viewH,
+					style == Style.FUTURE ? ColorUtil.withAlpha(Theme.borderDark, 190) : ColorUtil.withAlpha(Theme.surface, 200));
+			Render2D.rect(g, barX, barY, 2, barH, style == Style.FUTURE ? ColorUtil.withAlpha(accent, 212) : accent);
 		}
 		if (hoveredIndex >= 0) {
 			g.setComponentTooltipForNextFrame(Render2D.font(), tooltip(items.get(hoveredIndex)), mouseX, mouseY);
@@ -742,11 +752,12 @@ public final class ChestPanel {
 			boolean enabled = buttonEnabled(i);
 			boolean hover = enabled && b.has(mouseX, mouseY);
 			boolean on = i == 0 ? cm.clickMode() : i == 1 && cm.autoMode();
-			Render2D.rect(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, on ? accent : Theme.borderDark);
-			Render2D.rect(g, b.x(), b.y(), b.w(), b.h(), fieldColor(hover));
+			boolean future = style == Style.FUTURE;
+			if (!future) Render2D.rect(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, on ? accent : Theme.borderDark);
+			Render2D.rect(g, b.x(), b.y(), b.w(), b.h(), future && on ? ColorUtil.withAlpha(accent, 112) : fieldColor(hover));
 			String label = buttonLabel(i, b.w(), cm);
 			Render2D.textNoShadow(g, label, b.x() + (b.w() - Render2D.width(label)) / 2, b.y() + 4,
-					on ? accent : !enabled ? ColorUtil.withAlpha(Theme.textDim, 110) : hover ? Theme.text : Theme.textDim);
+					on ? future ? Theme.text : accent : !enabled ? ColorUtil.withAlpha(Theme.textDim, 110) : hover ? Theme.text : Theme.textDim);
 			if (b.has(mouseX, mouseY)) {
 				String tip = switch (i) {
 					case 0 -> "Click mode " + (cm.clickMode() ? "on" : "off")
@@ -766,9 +777,10 @@ public final class ChestPanel {
 
 	private void drawOverlay(GuiGraphicsExtractor g, Rect box, int mouseX, int mouseY, ChestManager cm) {
 		Entry selected = SCENE.selected();
-		g.outline(box.x() - 1, box.y() - 1, box.w() + 2, box.h() + 2, Theme.borderDark);
+		g.outline(box.x() - 1, box.y() - 1, box.w() + 2, box.h() + 2,
+				style == Style.FUTURE ? ColorUtil.withAlpha(accent, 212) : Theme.borderDark);
 		Render2D.rect(g, box.x(), box.y(), box.w(), box.h(),
-				ColorUtil.withAlpha(Theme.sidebar, style == Style.FUTURE ? 215 : 235));
+				style == Style.FUTURE ? FuturePalette.chromeSurface(215) : ColorUtil.withAlpha(Theme.sidebar, 235));
 		int ax = box.right() - 2;
 		if (live()) {
 			for (String action : ACTIONS) {

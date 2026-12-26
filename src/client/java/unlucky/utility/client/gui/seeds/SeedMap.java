@@ -96,6 +96,36 @@ final class SeedMap {
 	}
 
 	private volatile Layer layer;
+	private record View(Layer layer, String filter, int x, int z, int w, int h) {}
+	private volatile View requested;
+	private record Sites(View view, List<SeedStructures.Site> points) {}
+	private volatile Sites sites;
+	private static final ExecutorService STRUCTURES = pool(1, "Unlucky structure map");
+
+	boolean structure() { return selected != null && selected.startsWith("#"); }
+	List<SeedStructures.Site> sites() {
+		var ready = sites;
+		return ready != null && ready.view == requested ? ready.points : List.of();
+	}
+
+	private void requestSites(Layer current) {
+		if (!structure()) return;
+		// Align to 1024-block cells so small drags reuse the existing search.
+		int x = blockX(0) >> 10, z = blockZ(0) >> 10;
+		var view = new View(current, selected, x, z, blockX(width) >> 10, blockZ(height) >> 10);
+		if (view.equals(requested)) return;
+		requested = view;
+		STRUCTURES.execute(() -> {
+			if (requested != view) return;
+			try {
+				var found = current.world().structures().scan(view.filter, x << 10, z << 10,
+						(view.w + 1) * 1024 - 1, (view.h + 1) * 1024 - 1, () -> requested != view);
+				if (requested == view) sites = new Sites(view, found);
+			} catch (RuntimeException error) {
+				UnluckyClientMod.LOGGER.warn("Structure preview failed for {}", view.filter, error);
+			}
+		});
+	}
 	private Long seed;
 	private Dimension dimension = Dimension.OVERWORLD;
 	private String selected;
@@ -170,6 +200,8 @@ final class SeedMap {
 	}
 
 	private void changed() {
+		requested = null;
+		sites = null;
 		cancelSearch();
 		result = null;
 		dirty = true;
@@ -280,6 +312,7 @@ final class SeedMap {
 		Layer current = layer;
 		if (current != null) {
 			request(current);
+			requestSites(current);
 		} else {
 			loading = false;
 		}
@@ -358,7 +391,7 @@ final class SeedMap {
 		for (int i = 0; i < palette.length; i++) {
 			String biome = world.biomes.get(i);
 			int color = SeedWorld.color(biome);
-			palette[i] = selected == null || selected.equals(biome) ? color : dim(color);
+			palette[i] = selected == null || structure() || selected.equals(biome) ? color : dim(color);
 		}
 		int x0 = originX(), z0 = originZ();
 		int[] row = new int[width];
@@ -432,6 +465,7 @@ final class SeedMap {
 	}
 
 	private Result search(SeedWorld world, String biome, int fromX, int fromZ, int id) {
+		if (biome.startsWith("#")) return world.structures().nearest(biome, fromX, fromZ, () -> searchId != id);
 		int target = world.biomes.indexOf(biome);
 		Result best = rings(world, biome, target, fromX, fromZ, FINE_STEP, 0, FINE_REACH, id);
 		if (best == null) {

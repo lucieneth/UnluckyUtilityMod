@@ -14,7 +14,6 @@ import unlucky.utility.client.util.Render2D;
 public final class AreaPopup {
 	private static final int WIDTH = 360;
 	private static final int HEIGHT = 270;
-	private static final int HEADER = 30;
 
 	private static final AreaScene SCENE = new AreaScene();
 	private static AreaSource source;
@@ -25,6 +24,10 @@ public final class AreaPopup {
 	private static int dragOffY;
 
 	private AreaPopup() {
+	}
+
+	private static int header() {
+		return MenuPanel.metric(27, 30);
 	}
 
 	public static boolean isOpen() {
@@ -51,21 +54,25 @@ public final class AreaPopup {
 		int x = popX;
 		int y = popY;
 
-		Render2D.rect(g, x - 1, y - 1, WIDTH + 2, HEIGHT + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, WIDTH, HEIGHT, Theme.window);
-		g.outline(x, y, WIDTH, HEIGHT, Theme.border);
-		Render2D.textNoShadow(g, source.title(), x + 6, y + 5, Theme.text);
-
+		MenuPanel.popup(g, x, y, WIDTH, HEIGHT);
 		int total = SCENE.done() + SCENE.left();
 		String progress = total == 0 ? "" : SCENE.done() + " / " + total + " done";
-		Render2D.textNoShadow(g, progress, x + WIDTH - 6 - Render2D.width(progress), y + 5, Theme.accent1);
+		boolean future = ClickGuiPalette.future();
+		if (future) {
+			MenuPanel.title(g, x, y, WIDTH, source.title(), progress);
+		} else {
+			Render2D.textNoShadow(g, source.title(), x + 6, y + 5, Theme.text);
+			Render2D.textNoShadow(g, progress, x + WIDTH - 6 - Render2D.width(progress), y + 5, ClickGuiPalette.accent1());
+		}
 		String hint = source.corners() != null ? "Drag 1 / 2 to move the corners" : "Left drag orbit, right drag pan";
 		if (SCENE.clipped()) {
 			hint += "  (showing the 48-block window around you)";
 		}
-		Render2D.textNoShadow(g, hint, x + 6, y + 17, Theme.textDim);
+		Render2D.textNoShadow(g, hint, x + MenuPanel.metric(5, 6), y + MenuPanel.metric(16, 17), Theme.textDim);
+		int inset = MenuPanel.metric(1, 5);
+		if (future) MenuPanel.seam(g, x, y + header() - 1, WIDTH);
 
-		SCENE.render(g, x + 5, y + HEADER, WIDTH - 10, HEIGHT - HEADER - 5, mouseX, mouseY);
+		SCENE.render(g, x + inset, y + header(), WIDTH - 2 * inset, HEIGHT - header() - inset, mouseX, mouseY);
 	}
 
 	/** Consumes every click while open; clicking outside the panel closes it. */
@@ -80,7 +87,7 @@ public final class AreaPopup {
 		if (SCENE.mouseClicked(mouseX, mouseY, button)) {
 			return true;
 		}
-		if (button == InputConstants.MOUSE_BUTTON_LEFT && mouseY < popY + HEADER) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT && mouseY < popY + header()) {
 			draggingPopup = true;
 			dragOffX = (int) mouseX - popX;
 			dragOffY = (int) mouseY - popY;

@@ -22,6 +22,12 @@ public class ThemeModule extends Module {
 	public final ColorSetting futureColor = add(new ColorSetting("Color",
 			"Future's single accent color for its borders, headers and enabled modules.", Theme.accent1),
 			() -> clickGuiStyle.is("Future"));
+	public final unlucky.utility.client.settings.NumberSetting panelOpacity =
+			add(new unlucky.utility.client.settings.NumberSetting("Panel opacity",
+					"Opacity of Future's glass panels in percent.", 60, 0, 100, 5), () -> clickGuiStyle.is("Future"));
+	public final unlucky.utility.client.settings.NumberSetting backgroundDim =
+			add(new unlucky.utility.client.settings.NumberSetting("Background dim",
+					"How much Future darkens the world behind menus, in percent.", 47.5, 0, 100, 2.5), () -> clickGuiStyle.is("Future"));
 	public final BooleanSetting blur = add(new BooleanSetting("Blur", "Blur behind client menus (costs FPS)", true));
 	public final unlucky.utility.client.settings.NumberSetting guiAnimationSpeed =
 			add(new unlucky.utility.client.settings.NumberSetting("GUI animation speed",

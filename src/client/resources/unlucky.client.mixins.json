@@ -95,6 +95,7 @@
     "SignTextMixin",
     "SkinTextureDownloaderMixin",
     "SlotWidgetMixin",
+    "SubmitNodeCollectionMixin",
     "TitleScreenMixin",
     "FramerateLimitTrackerMixin",
     "FriendEntryMixin",

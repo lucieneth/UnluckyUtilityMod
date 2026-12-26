@@ -15,7 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import unlucky.utility.client.settings.ItemListSetting;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
-import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.ItemUtil;
 import unlucky.utility.client.util.Render2D;
 
@@ -32,7 +31,6 @@ public final class ItemPickerPopup {
 	private static final int WIDTH = 210;
 	private static final int HEIGHT = 200;
 	private static final int ROW = 18;
-	private static final int HEADER = 34;
 
 	private record Entry(Item item, ItemStack icon, String name, String search) {
 	}
@@ -55,6 +53,11 @@ public final class ItemPickerPopup {
 	}
 
 	private ItemPickerPopup() {
+	}
+
+	/** Where the list starts, below the title and the control rows. */
+	private static int header() {
+		return MenuPanel.metric(27, 34);
 	}
 
 	public static boolean isOpen() {
@@ -119,42 +122,27 @@ public final class ItemPickerPopup {
 		int x = popX;
 		int y = popY;
 
-		Render2D.rect(g, x - 1, y - 1, WIDTH + 2, HEIGHT + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, WIDTH, HEIGHT, Theme.window);
-		g.outline(x, y, WIDTH, HEIGHT, Theme.border);
+		MenuPanel.popup(g, x, y, WIDTH, HEIGHT);
 		String title = target.getName() + "  (" + target.get().size() + ")";
-		Render2D.textNoShadow(g, title, x + 6, y + 5, Theme.text);
+		PopupUi.title(g, x, y, WIDTH, title);
 
 		// search field, with a Clear button beside it
-		int searchWidth = WIDTH - 12 - 40;
-		Render2D.rect(g, x + 5, y + 15, searchWidth + 2, 15, Theme.borderDark);
-		Render2D.rect(g, x + 6, y + 16, searchWidth, 13, Theme.surface);
-		SEARCH.render(g, x + 9, y + 18, searchWidth - 6, true, "Search...");
-
-		int clearX = x + WIDTH - 42;
-		boolean clearHover = Render2D.hovered(mouseX, mouseY, clearX, y + 16, 36, 13);
-		Render2D.rect(g, clearX - 1, y + 15, 38, 15, Theme.borderDark);
-		Render2D.rect(g, clearX, y + 16, 36, 13, clearHover ? Theme.panel : Theme.surface);
-		Render2D.textNoShadow(g, "Clear", clearX + 7, y + 19, clearHover ? Theme.text : Theme.textDim);
+		PopupUi.search(g, SEARCH, x, y, WIDTH, PopupUi.CLEAR_RESERVED, "Search...");
+		PopupUi.clear(g, x, y, WIDTH, mouseX, mouseY);
 
 		// item list
-		int listTop = y + HEADER;
-		int listHeight = HEIGHT - HEADER - 4;
+		int listTop = y + header();
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		g.enableScissor(x, listTop, x + WIDTH, listTop + listHeight);
 		int rowY = listTop - scroll;
 		for (Entry entry : shown) {
 			if (rowY + ROW >= listTop && rowY <= listTop + listHeight) {
 				boolean selected = target.contains(entry.item());
-				boolean hover = Render2D.hovered(mouseX, mouseY, x + 2, rowY, WIDTH - 8, ROW);
-				if (hover) {
-					Render2D.rect(g, x + 2, rowY, WIDTH - 8, ROW, 0x18FFFFFF);
-				}
+				boolean hover = PopupUi.overRow(mouseX, mouseY, x, rowY, WIDTH, ROW);
+				PopupUi.row(g, x, rowY, WIDTH, ROW, selected, hover);
 				g.item(entry.icon(), x + 5, rowY + 1);
-				Render2D.textNoShadow(g, entry.name(), x + 25, rowY + 5, selected ? Theme.text : Theme.textDim);
-				int boxX = x + WIDTH - 18;
-				Render2D.rect(g, boxX - 1, rowY + 3, 11, 11, Theme.borderDark);
-				Render2D.rect(g, boxX, rowY + 4, 9, 9,
-						selected ? Theme.accent1 : ColorUtil.withAlpha(Theme.textDim, 70));
+				Render2D.textNoShadow(g, entry.name(), x + 25, rowY + 5, PopupUi.rowText(selected, hover));
+				PopupUi.check(g, x, rowY + 4, WIDTH, selected);
 			}
 			rowY += ROW;
 		}
@@ -165,14 +153,7 @@ public final class ItemPickerPopup {
 		}
 		g.disableScissor();
 
-		// scrollbar
-		int contentHeight = shown.size() * ROW;
-		if (contentHeight > listHeight) {
-			int barHeight = Math.max(listHeight * listHeight / contentHeight, 10);
-			int barY = listTop + (listHeight - barHeight) * scroll / (contentHeight - listHeight);
-			Render2D.rect(g, x + WIDTH - 4, listTop, 2, listHeight, Theme.surface);
-			Render2D.verticalGradient(g, x + WIDTH - 4, barY, 2, barHeight, Theme.accent1, Theme.accent2);
-		}
+		MenuPanel.scrollbar(g, x + WIDTH, listTop, listHeight, shown.size() * ROW, scroll, Theme.surface);
 	}
 
 	/** Consumes every click while open; clicking outside the panel closes it. */
@@ -190,25 +171,24 @@ public final class ItemPickerPopup {
 			return true;
 		}
 		// drag by the title strip (above the search row)
-		if (mouseY < y + 15) {
+		if (mouseY < y + PopupUi.dragH()) {
 			draggingPopup = true;
 			dragOffX = (int) mouseX - x;
 			dragOffY = (int) mouseY - y;
 			return true;
 		}
-		int searchWidth = WIDTH - 12 - 40;
-		if (Render2D.hovered(mouseX, mouseY, x + 6, y + 16, searchWidth, 13)) {
-			SEARCH.click(mouseX - (x + 9));
+		if (PopupUi.overSearch(mouseX, mouseY, x, y, WIDTH, PopupUi.CLEAR_RESERVED)) {
+			SEARCH.click(mouseX - PopupUi.searchTextX(x));
 			draggingSearch = true;
 			return true;
 		}
-		if (Render2D.hovered(mouseX, mouseY, x + WIDTH - 42, y + 16, 36, 13)) {
+		if (PopupUi.overClear(mouseX, mouseY, x, y, WIDTH)) {
 			target.clear();
 			return true;
 		}
 
-		int listTop = y + HEADER;
-		int listHeight = HEIGHT - HEADER - 4;
+		int listTop = y + header();
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		if (mouseY >= listTop && mouseY < listTop + listHeight) {
 			int index = ((int) mouseY - listTop + scroll) / ROW;
 			if (index >= 0 && index < shown.size()) {
@@ -220,7 +200,7 @@ public final class ItemPickerPopup {
 
 	public static boolean mouseDragged(double mouseX, double mouseY, int guiWidth, int guiHeight) {
 		if (draggingSearch) {
-			SEARCH.drag(mouseX - (popX + 9));
+			SEARCH.drag(mouseX - PopupUi.searchTextX(popX));
 			return true;
 		}
 		if (!draggingPopup) {
@@ -240,9 +220,9 @@ public final class ItemPickerPopup {
 		if (target == null) {
 			return false;
 		}
-		int listHeight = HEIGHT - HEADER - 4;
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		int max = Math.max(shown.size() * ROW - listHeight, 0);
-		scroll = Math.clamp(scroll - (int) (scrollY * 18), 0, max);
+		scroll = Math.clamp(scroll - PopupUi.wheel(scrollY, 18), 0, max);
 		return true;
 	}
 

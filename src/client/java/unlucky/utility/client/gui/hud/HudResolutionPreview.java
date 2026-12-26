@@ -1,8 +1,10 @@
 package unlucky.utility.client.gui.hud;
 
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import unlucky.utility.client.gui.clickgui.FuturePalette;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.ColorUtil;
@@ -50,7 +52,7 @@ final class HudResolutionPreview {
 		int x = (width - rw) / 2, y = 27 + (height - 50 - rh) / 2;
 		int accent = ClickGuiPalette.accent1();
 		g.fill(0, 0, width, height, 0x90000000);
-		g.fill(x, y, x + rw, y + rh, ColorUtil.withAlpha(Theme.window, 140));
+		g.fill(x, y, x + rw, y + rh, ClickGuiPalette.future() ? FuturePalette.panelSurface(140) : ColorUtil.withAlpha(Theme.window, 140));
 		g.outline(x - 1, y - 1, rw + 2, rh + 2, ColorUtil.withAlpha(accent, 160));
 		g.enableScissor(x, y, x + rw, y + rh);
 		var pose = g.pose();
@@ -69,10 +71,16 @@ final class HudResolutionPreview {
 		}
 
 		int mid = width / 2;
-		Render2D.rect(g, mid - 114, 4, 228, 18, Theme.window);
+		boolean future = ClickGuiPalette.future();
+		if (future) {
+			Render2D.rect(g, mid - 114, 4, 228, 18, FuturePalette.chromeSurface(245));
+			g.outline(mid - 114, 4, 228, 18, ColorUtil.withAlpha(accent, 212));
+		} else {
+			Render2D.rect(g, mid - 114, 4, 228, 18, Theme.window);
+		}
 		button(g, mid - 114, 20, "<");
 		String label = res.w + " x " + res.h + "  /  GUI " + scale + "x";
-		Render2D.textNoShadow(g, label, mid - 18 - Render2D.width(label) / 2, 9, accent);
+		Render2D.textNoShadow(g, label, mid - 18 - Render2D.width(label) / 2, 9, future ? Theme.text : accent);
 		button(g, mid + 58, 20, ">");
 		button(g, mid + 84, 30, "Back");
 		String hint = "Preview only   /   Left & Right to switch   /   Esc to return";
@@ -81,6 +89,11 @@ final class HudResolutionPreview {
 
 	private void button(GuiGraphicsExtractor g, int x, int w, String label) {
 		boolean over = Render2D.hovered(g.mouseX(), g.mouseY(), x, 4, w, 18);
+		if (ClickGuiPalette.future()) {
+			// one pixel in, inside the bar's outline
+			MenuPanel.cell(g, x + 1, 5, w - 2, 16, label, false, over);
+			return;
+		}
 		Render2D.textNoShadow(g, label, x + (w - Render2D.width(label)) / 2, 9, over ? ClickGuiPalette.accent1() : Theme.text);
 	}
 }

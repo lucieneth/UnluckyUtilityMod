@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.clickgui;
 
+import unlucky.utility.client.util.ColorUtil;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,6 +96,12 @@ abstract class SettingsScreen extends Screen {
 		if (System.currentTimeMillis() >= noticeUntil) return;
 		int w = Render2D.width(notice) + 14;
 		int x = (width - w) / 2;
+		if (ClickGuiPalette.future()) {
+			Render2D.rect(g, x, height - 22, w, 15, FuturePalette.chromeSurface(208));
+			g.outline(x, height - 22, w, 15, ColorUtil.withAlpha(FuturePalette.accent(), 212));
+			Render2D.textNoShadow(g, notice, x + 7, height - 19, Theme.text);
+			return;
+		}
 		Render2D.rect(g, x, height - 23, w, 17, Theme.panel);
 		Render2D.rect(g, x, height - 23, 2, 17, ClickGuiPalette.accent1());
 		Render2D.textNoShadow(g, notice, x + 7, height - 19, Theme.text);

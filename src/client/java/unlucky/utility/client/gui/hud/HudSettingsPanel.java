@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.gui.clickgui.ModuleComponents;
 import unlucky.utility.client.gui.clickgui.component.GuiComponent;
@@ -20,12 +21,10 @@ import unlucky.utility.client.util.Render2D;
 /** A fixed header and tab strip above a clipped list of the same controls as the ClickGUI. */
 final class HudSettingsPanel {
 	static final int WIDTH = 218;
-	private static final int HEADER = 18;
-	private static final int TABS = 17;
-	private static final int TOP = HEADER + TABS + 4;
 	private static final int PAD = 8;
 	private static final int GAP = 3;
 	private static final Section[] SECTIONS = Section.values();
+	private static final String[] TITLES = java.util.Arrays.stream(SECTIONS).map(s -> s.title).toArray(String[]::new);
 	private final HudWidget widget;
 	private final List<GuiComponent> rows = new ArrayList<>();
 	private int preferredX, preferredY;
@@ -70,15 +69,15 @@ final class HudSettingsPanel {
 			if (!row.isVisible()) continue;
 			content += row.getHeight() + GAP;
 			if (row == expanding && row.isExpanded()) {
-				wheel.jump(Math.max(wheel.target(), content - (available - TOP - 3)));
+				wheel.jump(Math.max(wheel.target(), content - (available - top() - 3)));
 			}
 		}
-		height = Math.min(available, TOP + Math.max(18, content) + 3);
+		height = Math.min(available, top() + Math.max(18, content) + 3);
 		y = Math.clamp(preferredY, minY, Math.max(minY, screenH - 4 - height));
 		preferredY = y;
-		maxScroll = Math.max(0, TOP + content + 3 - height);
+		maxScroll = Math.max(0, top() + content + 3 - height);
 		scroll = wheel.display(maxScroll);
-		int rowY = y + TOP - scroll;
+		int rowY = y + top() - scroll;
 		for (GuiComponent row : rows) {
 			if (!row.isVisible()) continue;
 			row.setBounds(x + PAD, rowY, WIDTH - 2 * PAD);
@@ -86,40 +85,68 @@ final class HudSettingsPanel {
 		}
 	}
 
+	private static int header() { return MenuPanel.metric(MenuPanel.HEADER + 1, 18); }
+	private static int tabs() { return MenuPanel.metric(MenuPanel.ROW, 17); }
+	private static int top() { return header() + tabs() + MenuPanel.metric(3, 4); }
+
+	private int tabAt(double mx, double my) {
+		if (ClickGuiPalette.future()) return MenuPanel.cellAt(mx, my, x, y + header(), WIDTH, tabs(), SECTIONS.length);
+		for (int i = 0; i < SECTIONS.length; i++) {
+			if (mx >= tabX(i) && mx < tabX(i + 1)) return i;
+		}
+		return -1;
+	}
+
 	private int tabX(int i) { return x + 3 + (WIDTH - 6) * i / SECTIONS.length; }
 
 	void render(GuiGraphicsExtractor g, int mx, int my) {
 		layout(g.guiWidth(), g.guiHeight());
 		int accent = ClickGuiPalette.accent1();
-		Render2D.rect(g, x, y, WIDTH, height, Theme.window);
-		g.outline(x, y, WIDTH, height, ColorUtil.withAlpha(accent, 145));
-		ScrollingText.draw(g, widget.getDisplayName(), x + PAD, y + 5, WIDTH - 96, Theme.text);
+		if (ClickGuiPalette.future()) {
+			MenuPanel.future(g, x, y, WIDTH, height, MenuPanel.HEADER, false);
+		} else {
+			Render2D.rect(g, x, y, WIDTH, height, Theme.window);
+			g.outline(x, y, WIDTH, height, ColorUtil.withAlpha(accent, 145));
+		}
+		boolean future = ClickGuiPalette.future();
+		int titleY = y + MenuPanel.metric(2, 5);
+		ScrollingText.draw(g, widget.getDisplayName(), x + MenuPanel.metric(5, PAD), titleY, WIDTH - 96, Theme.text);
 		int resetX = x + WIDTH - 86;
-		boolean reset = Render2D.hovered(mx, my, resetX, y, 65, HEADER);
-		Render2D.textNoShadow(g, "Reset pos.", resetX + 3, y + 5, widget.isLayoutLocked() ? ColorUtil.withAlpha(Theme.textDim, 100) : reset ? accent : Theme.textDim);
-		Render2D.textNoShadow(g, "x", x + WIDTH - 13, y + 5,
-				Render2D.hovered(mx, my, x + WIDTH - 18, y, 18, HEADER) ? Theme.text : Theme.textDim);
-		Render2D.rect(g, x + 1, y + HEADER, WIDTH - 2, TABS, Theme.sidebar);
+		boolean reset = Render2D.hovered(mx, my, resetX, y, 65, header());
+		Render2D.textNoShadow(g, "Reset pos.", resetX + 3, titleY, widget.isLayoutLocked() ? ColorUtil.withAlpha(Theme.textDim, 100) : reset ? (ClickGuiPalette.future() ? Theme.text : accent) : ClickGuiPalette.headerDim());
+		Render2D.textNoShadow(g, "x", x + WIDTH - MenuPanel.metric(11, 13), titleY,
+				Render2D.hovered(mx, my, x + WIDTH - 18, y, 18, header()) ? Theme.text : Theme.textDim);
+		if (future) {
+			MenuPanel.cells(g, x, y + header(), WIDTH, tabs(), TITLES, section.ordinal(), mx, my);
+		} else {
+			renderTabs(g, mx, my, accent);
+		}
+		g.enableScissor(x + 1, y + top() - 1, x + WIDTH - 1, y + height - 2);
+		for (GuiComponent row : rows) {
+			if (row.isVisible()) row.render(g, mx, my < y + top() ? -10000 : my);
+		}
+		g.disableScissor();
+		if (future) {
+			MenuPanel.scrollbar(g, x + WIDTH, y + top(), height - top() - 1, height - top() - 1 + maxScroll, scroll, 0);
+		} else if (maxScroll > 0) {
+			int track = height - top() - 3;
+			int thumb = Math.max(8, track * track / (track + maxScroll));
+			Render2D.rect(g, x + WIDTH - 4, y + top() + (track - thumb) * scroll / maxScroll, 2, thumb, accent);
+		}
+	}
+
+	private void renderTabs(GuiGraphicsExtractor g, int mx, int my, int accent) {
+		Render2D.rect(g, x + 1, y + header(), WIDTH - 2, tabs(), ClickGuiPalette.inset());
 		for (int i = 0; i < SECTIONS.length; i++) {
 			int left = tabX(i), w = tabX(i + 1) - left;
 			boolean active = section == SECTIONS[i];
-			boolean hover = Render2D.hovered(mx, my, left, y + HEADER, w, TABS);
+			boolean hover = Render2D.hovered(mx, my, left, y + header(), w, tabs());
 			if (active) {
 				int marker = x + Math.round(underline.toward(left - x));
-				Render2D.rect(g, marker + 3, y + HEADER + TABS - 1, w - 6, 1, accent);
+				Render2D.rect(g, marker + 3, y + header() + tabs() - 1, w - 6, 1, accent);
 			}
-			ScrollingText.drawCentered(g, SECTIONS[i].title, left, y + HEADER + 4, w,
+			ScrollingText.drawCentered(g, SECTIONS[i].title, left, y + header() + 4, w,
 					active || hover ? Theme.text : Theme.textDim);
-		}
-		g.enableScissor(x + 1, y + TOP - 1, x + WIDTH - 1, y + height - 2);
-		for (GuiComponent row : rows) {
-			if (row.isVisible()) row.render(g, mx, my < y + TOP ? -10000 : my);
-		}
-		g.disableScissor();
-		if (maxScroll > 0) {
-			int track = height - TOP - 3;
-			int thumb = Math.max(8, track * track / (track + maxScroll));
-			Render2D.rect(g, x + WIDTH - 4, y + TOP + (track - thumb) * scroll / maxScroll, 2, thumb, accent);
 		}
 	}
 
@@ -129,7 +156,7 @@ final class HudSettingsPanel {
 
 	void click(double mx, double my, int button) {
 		expanding = null;
-		if (my < y + HEADER) {
+		if (my < y + header()) {
 			if (button != InputConstants.MOUSE_BUTTON_LEFT) return;
 			if (mx >= x + WIDTH - 18) closed = true;
 			else if (mx >= x + WIDTH - 86 && mx < x + WIDTH - 21 && !widget.isLayoutLocked()) widget.resetPosition();
@@ -140,11 +167,10 @@ final class HudSettingsPanel {
 			}
 			return;
 		}
-		if (my < y + TOP) {
-			if (button == InputConstants.MOUSE_BUTTON_LEFT && my < y + HEADER + TABS) {
-				for (int i = 0; i < SECTIONS.length; i++) {
-					if (mx >= tabX(i) && mx < tabX(i + 1)) select(SECTIONS[i]);
-				}
+		if (my < y + top()) {
+			if (button == InputConstants.MOUSE_BUTTON_LEFT && my < y + header() + tabs()) {
+				int tab = tabAt(mx, my);
+				if (tab >= 0) select(SECTIONS[tab]);
 			}
 			return;
 		}
@@ -163,12 +189,12 @@ final class HudSettingsPanel {
 	}
 
 	void scroll(double mx, double my, double dy) {
-		if (my < y + TOP) return;
+		if (my < y + top()) return;
 		expanding = null;
 		for (GuiComponent row : rows) {
 			if (row.isVisible() && row.mouseScrolled(mx, my, dy)) return;
 		}
-		wheel.move(-(int) (dy * 24), maxScroll);
+		wheel.move(-(int) (dy * MenuPanel.metric(20, 24)), maxScroll);
 	}
 
 	void drag(double mx, double my) {

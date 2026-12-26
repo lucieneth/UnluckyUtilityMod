@@ -68,6 +68,8 @@ public class ChatComponentMixin {
 			// second @ModifyVariable, since mixin doesn't order injections into one method
 			ChatTag chatTag = UnluckyClient.INSTANCE.modules.get(ChatTag.class);
 			result = chatTag.isEnabled() ? chatTag.highlight(result) : result;
+			result = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.misc.ChatWaypoints.class)
+					.decorate(result);
 		}
 		// BetterChat goes last: its timestamp must not be part of the text the other two
 		// match against, and its duplicate key must describe the line as they leave it.

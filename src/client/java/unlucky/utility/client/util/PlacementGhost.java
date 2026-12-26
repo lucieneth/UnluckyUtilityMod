@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
@@ -36,6 +37,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,6 +45,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -51,6 +54,7 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
@@ -101,6 +105,9 @@ public final class PlacementGhost {
 	private static final float SCALE = 1.002f;
 
 	private static BlockModelResolver resolver;
+	private static boolean afterTerrain;
+	/** The target is behind water or translucent terrain, which would paint over the ghost. */
+	private static boolean seenThrough;
 	private static final CacheSlot<ClientLevel, PlacementGhost> CACHE = new CacheSlot<>(level -> new PlacementGhost());
 	private final GhostFeedback feedback = new GhostFeedback();
 	private BlockPos previous;
@@ -110,13 +117,16 @@ public final class PlacementGhost {
 	private BlockPos landing;
 	private Map<BlockPos, BlockState> neighbors = Map.of();
 
-	public static void renderInfo(GuiGraphicsExtractor g) {
+	public static boolean renderInfo(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
 		BlockOutline module = UnluckyClient.INSTANCE.modules.get(BlockOutline.class);
 		if (module.isEnabled() && module.placementGhost.get() && module.placementInfo.get()
 				&& mc.level != null && !mc.gui.hud.isHidden() && mc.gui.screen() == null) {
-			CACHE.compute(mc.level).feedback.render(g);
+			var panel = CACHE.compute(mc.level).feedback;
+			panel.render(g);
+			return panel.visible();
 		}
+		return false;
 	}
 
 	private PlacementGhost() {
@@ -130,7 +140,16 @@ public final class PlacementGhost {
 		if (mc.level == null) return null;
 		PlacementGhost ghost = CACHE.compute(mc.level);
 		ghost.feedback.clear();
-		if (!ghost.preview(mc, module, poseStack, collector)) {
+		boolean shown;
+		seenThrough = !improvedTransparency(mc) && behindTranslucent(mc);
+		afterTerrain = !improvedTransparency(mc) && !seenThrough;
+		try {
+			shown = ghost.preview(mc, module, poseStack, collector);
+		} finally {
+			afterTerrain = false;
+			seenThrough = false;
+		}
+		if (!shown) {
 			ghost.previous = null;
 			return null;
 		}
@@ -146,6 +165,109 @@ public final class PlacementGhost {
 			}
 		}
 		return null;
+	}
+
+	/** True while the ghost submits models that belong after ice, glass and water. */
+	public static boolean afterTerrain() {
+		return afterTerrain;
+	}
+
+	private static boolean improvedTransparency(Minecraft mc) {
+		return mc.options.improvedTransparency().get();
+	}
+
+	/**
+	 * Whether the target is seen through water or a translucent block. That terrain writes depth,
+	 * so a ghost drawn after it has to ignore depth, see {@link #submitQuads}.
+	 */
+	private static boolean behindTranslucent(Minecraft mc) {
+		if (!(mc.hitResult instanceof BlockHitResult hit)) return false;
+		Vec3 camera = mc.gameRenderer.mainCamera().position();
+		boolean submerged = mc.level.getFluidState(BlockPos.containing(camera)).is(FluidTags.WATER);
+		var models = mc.getModelManager().getBlockStateModelSet();
+		return BlockGetter.traverseBlocks(camera, hit.getLocation(), mc.level, (level, pos) -> {
+			if (pos.equals(hit.getBlockPos())) return false;
+			BlockState state = level.getBlockState(pos);
+			return state.getFluidState().is(FluidTags.WATER) != submerged
+					|| models.get(state).hasMaterialFlag(BakedQuad.FLAG_TRANSLUCENT) ? true : null;
+		}, level -> false);
+	}
+
+	/**
+	 * Submits ghost quads. Behind water, a quad with nothing solid in front of it is drawn over
+	 * the surface without a depth test; the others stay under it, so none shows through a wall.
+	 */
+	static <T> void submitQuads(Minecraft mc, PoseStack stack, SubmitNodeCollector collector, List<T> quads,
+			Predicate<T> clear, QuadWriter<T> writer) {
+		if (seenThrough) {
+			List<T> over = quads.stream().filter(clear).toList();
+			if (!over.isEmpty()) {
+				afterTerrain = true;
+				collector.submitCustomGeometry(stack, PREVIEW_OVER,
+						(pose, consumer) -> writer.write(pose, consumer, over));
+				afterTerrain = false;
+			}
+			quads = quads.stream().filter(clear.negate()).toList();
+		}
+		if (quads.isEmpty()) return;
+		List<T> rest = quads;
+		collector.submitCustomGeometry(stack,
+				// Improved transparency needs pipelines PREVIEW does not have; vanilla throws without them.
+				improvedTransparency(mc) ? Sheets.translucentBlockItemSheet() : PREVIEW,
+				(pose, consumer) -> writer.write(pose, consumer, rest));
+	}
+
+	interface QuadWriter<T> {
+		void write(PoseStack.Pose pose, VertexConsumer consumer, List<T> quads);
+	}
+
+	/** Whether no solid block stands between the camera and a quad of the ghost at {@code pos}. */
+	static boolean clear(Minecraft mc, BlockPos pos, Vec3 origin, BakedQuad quad) {
+		Vec3[] corners = new Vec3[4];
+		for (int i = 0; i < 4; i++) corners[i] = origin.add(new Vec3(quad.position(i)));
+		return clear(mc, pos, corners);
+	}
+
+	private static boolean clear(Minecraft mc, BlockPos pos, Vec3... corners) {
+		Vec3 centre = Vec3.ZERO;
+		for (Vec3 corner : corners) centre = centre.add(corner.scale(1.0 / corners.length));
+		Vec3 camera = mc.gameRenderer.mainCamera().position();
+		var models = mc.getModelManager().getBlockStateModelSet();
+		for (Vec3 corner : corners) {
+			// Inset, so rays do not graze the neighbours the quad touches.
+			Vec3 point = corner.lerp(centre, 0.1);
+			if (BlockGetter.traverseBlocks(camera, point, mc.level, (level, at) -> {
+				if (at.equals(pos)) return null;
+				BlockState state = level.getBlockState(at);
+				if (state.isAir() || models.get(state).hasMaterialFlag(BakedQuad.FLAG_TRANSLUCENT)) return null;
+				return state.getCollisionShape(level, at).clip(camera, point, at) != null ? true : null;
+			}, level -> false)) return false;
+		}
+		return true;
+	}
+
+	/** The same test for a model whose quads are not at hand, on the sides of its box facing the camera. */
+	private static boolean clear(Minecraft mc, BlockPos pos, BlockState state) {
+		VoxelShape shape = state.getShape(mc.level, pos);
+		AABB box = shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
+		Vec3 camera = mc.gameRenderer.mainCamera().position();
+		for (Direction side : Direction.values()) {
+			Direction.Axis axis = side.getAxis();
+			boolean max = side.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+			double plane = max ? box.max(axis) : box.min(axis);
+			if (max ? camera.get(axis) <= plane : camera.get(axis) >= plane) continue;
+			Vec3[] corners = new Vec3[4];
+			for (int i = 0; i < 4; i++) {
+				boolean u = (i & 1) != 0, v = (i & 2) != 0;
+				corners[i] = switch (axis) {
+					case X -> new Vec3(plane, u ? box.maxY : box.minY, v ? box.maxZ : box.minZ);
+					case Y -> new Vec3(u ? box.maxX : box.minX, plane, v ? box.maxZ : box.minZ);
+					case Z -> new Vec3(u ? box.maxX : box.minX, v ? box.maxY : box.minY, plane);
+				};
+			}
+			if (!clear(mc, pos, corners)) return false;
+		}
+		return true;
 	}
 
 	private boolean preview(Minecraft mc, BlockOutline module, PoseStack stack, SubmitNodeCollector collector) {
@@ -240,11 +362,16 @@ public final class PlacementGhost {
 		if (landing != null && !pos.equals(landing)) {
 			draw(mc, stack, collector, state, landing, alpha * 2 / 3);
 		}
+		List<String> water = pos.equals(landing)
+				? FluidGhost.obstruct(mc, module, stack, collector, pos, state, alpha) : List.of();
 		if (module.placementInfo.get()) {
 			String detail = landing == null ? "Falls into void" : !pos.equals(landing)
 					? "Lands at Y " + landing.getY() : "Place at " + pos.toShortString();
-			feedback.show(held.getHoverName().getString(), Theme.accent1, neighbors.isEmpty()
-					? List.of(detail) : List.of(detail, "Connections  " + neighbors.size()));
+			var rows = new java.util.ArrayList<String>();
+			rows.add(detail);
+			if (!neighbors.isEmpty()) rows.add("Connections  " + neighbors.size());
+			rows.addAll(water);
+			feedback.show(held.getHoverName().getString(), Theme.accent1, rows);
 		}
 		return true;
 	}
@@ -302,20 +429,26 @@ public final class PlacementGhost {
 		poseStack.translate(-0.5f, -0.5f, -0.5f);
 
 		List<TintedQuad> quads = quads(mc, state, pos, alpha);
-		if (!quads.isEmpty()) {
-			collector.submitCustomGeometry(poseStack, Sheets.translucentBlockItemSheet(),
-					(pose, consumer) -> write(pose, consumer, quads, light, blocked));
-		}
+		Vec3 origin = Vec3.atLowerCornerOf(pos).add(offset);
+		submitQuads(mc, poseStack, collector, quads, quad -> clear(mc, pos, origin, quad.quad()),
+				(pose, consumer, list) -> write(pose, consumer, list, light, blocked));
 
 		if (resolver == null) {
 			resolver = new BlockModelResolver(mc.getModelManager());
 		}
 		BlockModelRenderState special = new BlockModelRenderState();
 		resolver.update(special, state, BlockDisplayContext.create());
-		boolean closed = state.getBlock() instanceof ChestBlock || state.getBlock() instanceof EnderChestBlock
-				|| state.getBlock() instanceof ShulkerBoxBlock;
-		special.submit(poseStack, translucent(SubmitNodeCollector.class, collector, alpha, closed, blocked), light,
-				OverlayTexture.NO_OVERLAY, 0);
+		// The two container passes have no improved-transparency pipelines.
+		boolean closed = !improvedTransparency(mc) && (state.getBlock() instanceof ChestBlock
+				|| state.getBlock() instanceof EnderChestBlock || state.getBlock() instanceof ShulkerBoxBlock);
+		if (!special.isEmpty()) {
+			boolean over = seenThrough && clear(mc, pos, state);
+			boolean before = afterTerrain;
+			afterTerrain |= over;
+			special.submit(poseStack, translucent(SubmitNodeCollector.class, collector, collector, 0, alpha,
+					closed, over, blocked), light, OverlayTexture.NO_OVERLAY, 0);
+			afterTerrain = before;
+		}
 		poseStack.popPose();
 	}
 
@@ -366,8 +499,8 @@ public final class PlacementGhost {
 	 * default method ending in the one abstract one: run the defaults on the proxy and there is a
 	 * single call to change. Baked block models are dropped, since {@link #quads} already drew them.
 	 */
-	private static <T extends OrderedSubmitNodeCollector> T translucent(Class<T> type, T target, int alpha,
-			boolean closed, boolean blocked) {
+	private static <T extends OrderedSubmitNodeCollector> T translucent(Class<T> type, T target,
+			SubmitNodeCollector root, int order, int alpha, boolean closed, boolean over, boolean blocked) {
 		InvocationHandler handler = (proxy, method, args) -> {
 			if (method.isDefault()) {
 				return InvocationHandler.invokeDefault(proxy, method, args);
@@ -377,24 +510,29 @@ public final class PlacementGhost {
 					return null;
 				}
 				case "order" -> {
-					return translucent(OrderedSubmitNodeCollector.class,
-							((SubmitNodeCollector) target).order((int) args[0]), alpha, closed, blocked);
+					int next = (int) args[0];
+					return translucent(OrderedSubmitNodeCollector.class, root.order(next), root, next,
+							alpha, closed, over, blocked);
 				}
 				case "submitModel" -> {
+					Object destination = target;
 					// model, state, pose, render type, light, overlay, colour, uv mapping, outline
 					RenderType original = (RenderType) args[3];
 					Identifier texture = texture(original);
-					if (closed && texture != null) {
+					if ((closed || over) && texture != null) {
 						// Write the nearest surface before blending. Otherwise the lid, latch and
 						// inner walls of a closed container all tint the same pixels.
-						args[3] = DEPTH.apply(texture);
+						args[3] = (over ? DEPTH_OVER : DEPTH).apply(texture);
 						call(target, method, args);
 						args[3] = SHELL.apply(texture);
+						// Render types within one order are unsorted; the shell must follow its depth.
+						destination = root.order(order + 1);
 					} else if (!original.hasBlending() && texture != null) {
 						args[3] = RenderTypes.entityTranslucentCull(texture);
 					}
 					int color = blocked ? GhostFeedback.BLOCKED : (int) args[6];
 					args[6] = (color >>> 24) * alpha / 255 << 24 | color & 0xFFFFFF;
+					return call(destination, method, args);
 				}
 				default -> {
 				}
@@ -418,17 +556,34 @@ public final class PlacementGhost {
 		return binding instanceof TextureBindingAccessor texture ? texture.unlucky$location() : null;
 	}
 
-	private static final Function<Identifier, RenderType> DEPTH = containerPass("ghost_depth", true);
-	private static final Function<Identifier, RenderType> SHELL = containerPass("ghost_shell", false);
+	// Test against the world without writing depth: when the ghost is seen through water it
+	// draws before translucent terrain, which must still be able to cover it.
+	private static final RenderType PREVIEW = preview("ghost_preview", CompareOp.GREATER_THAN_OR_EQUAL);
+	private static final RenderType PREVIEW_OVER = preview("ghost_preview_over", CompareOp.ALWAYS_PASS);
 
-	private static Function<Identifier, RenderType> containerPass(String name, boolean depth) {
-		var builder = ChamsRenderType.baseBuilder("pipeline/unlucky_" + name, Optional.of(new DepthStencilState(
-				depth ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.EQUAL, depth))).withCull(true);
+	private static RenderType preview(String name, CompareOp compare) {
+		return RenderType.create(name, RenderSetup.nonOitBuilder(
+				ChamsRenderType.baseBuilder("pipeline/unlucky_" + name,
+						Optional.of(new DepthStencilState(compare, false))).withCull(true).build())
+				.withTexture("Sampler0", TextureAtlas.LOCATION_BLOCKS).useOverlay().useLightmap()
+				.sortOnUpload().createRenderSetup());
+	}
+
+	private static final Function<Identifier, RenderType> DEPTH =
+			containerPass("ghost_depth", CompareOp.GREATER_THAN_OR_EQUAL, true);
+	/** Replaces the water's depth. Sorted back to front, so the nearest surface is written last. */
+	private static final Function<Identifier, RenderType> DEPTH_OVER =
+			containerPass("ghost_depth_over", CompareOp.ALWAYS_PASS, true);
+	private static final Function<Identifier, RenderType> SHELL = containerPass("ghost_shell", CompareOp.EQUAL, false);
+
+	private static Function<Identifier, RenderType> containerPass(String name, CompareOp compare, boolean depth) {
+		var builder = ChamsRenderType.baseBuilder("pipeline/unlucky_" + name,
+				Optional.of(new DepthStencilState(compare, depth))).withCull(true);
 		if (depth) {
 			builder.withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE));
 		}
 		var pipeline = builder.build();
 		return Util.memoize(texture -> RenderType.create(name, RenderSetup.nonOitBuilder(pipeline)
-				.withTexture("Sampler0", texture).useOverlay().useLightmap().createRenderSetup()));
+				.withTexture("Sampler0", texture).useOverlay().useLightmap().sortOnUpload().createRenderSetup()));
 	}
 }

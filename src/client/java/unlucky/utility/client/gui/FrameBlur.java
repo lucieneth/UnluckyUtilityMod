@@ -20,8 +20,8 @@ import unlucky.utility.client.module.modules.client.ThemeModule;
  * world and the whole HUD with it. One claim genuinely cannot serve both — taken at the
  * screen's stratum it would smear the HUD widget's own text, taken at the HUD's it would
  * leave the menu backdrop sharp. So the HUD asks {@link #screenWillClaim} and stands
- * down, which costs almost nothing: every client screen bar the Future ClickGUI blurs the
- * whole frame anyway, and a widget's own blurred rectangle under that is invisible.
+ * down, which costs almost nothing: Future restores the sharp world outside its
+ * registered panels. Other menus use a full-frame blur.
  */
 public final class FrameBlur {
 	private static boolean claimed;

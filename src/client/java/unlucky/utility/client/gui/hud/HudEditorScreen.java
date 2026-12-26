@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.google.gson.JsonObject;
+import unlucky.utility.client.gui.clickgui.FuturePalette;
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import unlucky.utility.client.config.ConfigManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,12 +16,10 @@ import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.BlursBackground;
-import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.gui.clickgui.ClickGuiToolbar;
 import unlucky.utility.client.gui.clickgui.component.ScrollingText;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiToolbar;
-import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.gui.clickgui.GuiMotion;
 import unlucky.utility.client.module.modules.hud.HudModule;
 import unlucky.utility.client.ui.Theme;
@@ -33,7 +33,6 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 			unlucky.utility.client.UnluckyClientMod.id("hud_grid");
 	private static final int PANEL_W = 132;
 	private static final int PANEL_H = 190;
-	private static final int PANEL_ROW = 12;
 	private static final int SAFE_COLOR = 0x305F9EFF;
 	private static final int ACTION_W = 48;
 	private static final int ACTION_INNER = ACTION_W - 4;
@@ -112,14 +111,7 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
-		int mouseX = g.mouseX();
-		int mouseY = g.mouseY();
-		float a = g.partialTicks();
-		// replaces the vanilla menu background: optional blur, a lighter dim
-		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
-			FrameBlur.claim(g);
-		}
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x38000000);
+		MenuPanel.background(g, 56);
 	}
 
 	@Override
@@ -186,7 +178,8 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 					: "Shift+click select   /   Right-click settings   /   Tab hide tools";
 			int w = Math.min(width - 8, Render2D.width(hint) + 10);
 			int x = (width - w) / 2;
-			Render2D.rect(g, x, height - 17, w, 14, ColorUtil.withAlpha(Theme.window, 215));
+			Render2D.rect(g, x, height - 17, w, 14, ClickGuiPalette.future() ? FuturePalette.chromeSurface(215) : ColorUtil.withAlpha(Theme.window, 215));
+			if (ClickGuiPalette.future()) g.outline(x, height - 17, w, 14, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 212));
 			ScrollingText.drawCentered(g, hint, x, height - 14, w, message ? Theme.text : Theme.textDim);
 		}
 
@@ -235,6 +228,12 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		int w = 142;
 		int x = Math.max(4, actionX() - w - 6);
 		int y = 36;
+		if (ClickGuiPalette.future()) {
+			MenuPanel.future(g, x, y, w, 27, MenuPanel.HEADER, false);
+			MenuPanel.title(g, x, y, w, "Unlucky Client", null);
+			Render2D.textNoShadow(g, "Preview notification", x + 5, y + 16, Theme.text);
+			return;
+		}
 		Render2D.roundedRect(g, x, y, w, 30, 4, 0xD0101218);
 		g.outline(x, y, w, 30, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 130));
 		Render2D.text(g, "Unlucky Client", x + 8, y + 5, ClickGuiPalette.accent1());
@@ -250,9 +249,10 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 	private int actionX() { return Math.max(2, width - ACTION_W - 34); }
 	private int actionY() { return Math.max(2, (height - actionHeight()) / 2); }
 	private int cellHeight() { return Math.clamp((height - 60) / 10, 12, 19); }
+	private static int actionTop() { return MenuPanel.metric(MenuPanel.HEADER + 1, 17); }
 	// Two rows of three alignment buttons, then pairs of related actions.
 	private int actionRows() { return 2 + (actions().size() - 6) / 2; }
-	private int actionHeight() { return 20 + actionRows() * cellHeight(); }
+	private int actionHeight() { return actionTop() + MenuPanel.metric(1, 3) + actionRows() * cellHeight(); }
 
 	private boolean available(Action action) {
 		int count = selection.members.size();
@@ -275,12 +275,16 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 	private void drawActionToolbar(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int x = actionX(), y = actionY(), cell = cellHeight();
 		int accent = ClickGuiPalette.accent1();
-		Render2D.roundedRect(g, x, y, ACTION_W, actionHeight(), 4, 0xE811141A);
-		g.outline(x, y, ACTION_W, actionHeight(), ColorUtil.withAlpha(accent, 145));
+		if (ClickGuiPalette.future()) {
+			MenuPanel.future(g, x, y, ACTION_W, actionHeight(), MenuPanel.HEADER, false);
+		} else {
+			Render2D.roundedRect(g, x, y, ACTION_W, actionHeight(), 4, 0xE811141A);
+			g.outline(x, y, ACTION_W, actionHeight(), ColorUtil.withAlpha(accent, 145));
+		}
 		int count = selection.members.size();
 		String title = count == 0 ? "Tools" : count == 1 ? selection.members.getFirst().getDisplayName()
 				: available(Action.GROUP) ? count + " items" : "Group";
-		ScrollingText.draw(g, title, x + 4, y + 4, ACTION_W - 8, count == 0 ? Theme.textDim : accent);
+		ScrollingText.draw(g, title, x + 4, y + MenuPanel.metric(2, 4), ACTION_W - 8, ClickGuiPalette.future() ? Theme.text : count == 0 ? Theme.textDim : accent);
 		Action hovered = actionAt(mouseX, mouseY);
 		var hud = UnluckyClient.INSTANCE.modules.get(HudModule.class);
 		var buttons = actions();
@@ -289,7 +293,7 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 			int columns = i < 6 ? 3 : 2;
 			int row = i < 6 ? i / 3 : 2 + (i - 6) / 2;
 			int cellWidth = ACTION_INNER / columns;
-			int bx = x + 2 + (ACTION_INNER % columns) / 2 + i % columns * cellWidth, by = y + 17 + row * cell;
+			int bx = x + 2 + (ACTION_INNER % columns) / 2 + i % columns * cellWidth, by = y + actionTop() + row * cell;
 			boolean active = switch (action) {
 				case LOCK -> selection.members.stream().anyMatch(HudWidget::isLayoutLocked);
 				case PREVIEW -> previewData;
@@ -298,6 +302,19 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 				default -> false;
 			};
 			boolean enabled = available(action);
+			if (ClickGuiPalette.future()) {
+				int column = i < 6 ? i % 3 : (i - 6) % 2;
+				// the outer cells take the spare pixels, so the fills reach the frame
+				int from = column == 0 ? x + 1 : bx, to = column == columns - 1 ? x + ACTION_W - 1 : bx + cellWidth;
+				if (enabled && (active || hovered == action)) {
+					Render2D.rect(g, from, by, to - from, cell - 1, active ? ColorUtil.withAlpha(accent, 112) : ColorUtil.withAlpha(Theme.text, 24));
+				}
+				if (column > 0) Render2D.rect(g, bx, by, 1, cell - 1, FuturePalette.seam(150));
+				else MenuPanel.seam(g, x, by + cell - 1, ACTION_W);
+				ScrollingText.drawCentered(g, action.label, bx, by + (cell - 8) / 2, cellWidth,
+						!enabled ? 0xFF55555B : active || hovered == action ? Theme.text : Theme.textDim);
+				continue;
+			}
 			if (hovered == action) Render2D.rect(g, bx, by, cellWidth, cell - 1, ColorUtil.withAlpha(accent, enabled ? 45 : 12));
 			int color = !enabled ? 0xFF55555B : active || hovered == action ? accent : Theme.textDim;
 			ScrollingText.drawCentered(g, action.label, bx, by + (cell - 8) / 2, cellWidth, color);
@@ -305,6 +322,10 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		if (hovered != null) {
 			String tip = hovered.tip;
 			if ((hovered == Action.SPACE_X || hovered == Action.SPACE_Y) && count < 3) tip = "Select at least three items";
+			if (ClickGuiPalette.future()) {
+				FutureClickGuiToolbar.tooltip(g, tip, Math.min(mouseX, x), Math.clamp(mouseY, 6, height - 14));
+				return;
+			}
 			int tw = Render2D.width(tip) + 8;
 			int tx = Math.max(2, x - tw - 4), ty = Math.clamp(mouseY - 6, 2, height - 16);
 			Render2D.roundedRect(g, tx, ty, tw, 14, 3, 0xF014141A);
@@ -313,7 +334,7 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 	}
 
 	private Action actionAt(double mx, double my) {
-		int x = actionX() + 2, y = actionY() + 17;
+		int x = actionX() + 2, y = actionY() + actionTop();
 		if (!Render2D.hovered(mx, my, x, y, ACTION_INNER, actionRows() * cellHeight())) return null;
 		int row = (int) (my - y) / cellHeight();
 		int columns = row < 2 ? 3 : 2;
@@ -381,10 +402,15 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		history.commit();
 	}
 
+	private static int panelRow() { return MenuPanel.metric(MenuPanel.ROW, 12); }
+	/** The widget list starts this far below the panel's top edge. */
+	private static int panelTop() { return MenuPanel.metric(MenuPanel.HEADER + 1, 15); }
+	private static int panelBottom() { return MenuPanel.metric(1, 4); }
+
 	/** Panel height shrinks to fit the widget count (capped at PANEL_H). */
 	private int panelHeight() {
-		if (collapsed) return 15;
-		return Math.min(21 + manager.widgets().size() * PANEL_ROW, Math.min(PANEL_H, height - 46));
+		if (collapsed) return MenuPanel.metric(MenuPanel.HEADER + 1, 15);
+		return Math.min(panelTop() + panelBottom() + MenuPanel.metric(0, 2) + manager.widgets().size() * panelRow(), Math.min(PANEL_H, height - 46));
 	}
 
 	private void drawPanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -394,39 +420,63 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		}
 		panelX = Math.clamp(panelX, 2, Math.max(2, actionX() - PANEL_W - 4));
 		panelY = Math.clamp(panelY, 25, Math.max(25, height - panelHeight() - 20));
-		panelScroll = Math.clamp(panelScroll, 0, Math.max(0, manager.widgets().size() * PANEL_ROW - panelHeight() + 19));
+		panelScroll = Math.clamp(panelScroll, 0, Math.max(0, manager.widgets().size() * panelRow() - panelHeight() + panelTop() + panelBottom()));
 		var widgets = UnluckyClient.INSTANCE.hud.widgets();
 		int height = panelHeight();
-		Render2D.roundedRect(g, panelX, panelY, PANEL_W, height, 4, 0xF014141A);
-		g.outline(panelX, panelY, PANEL_W, height, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 160));
+		if (ClickGuiPalette.future()) {
+			MenuPanel.future(g, panelX, panelY, PANEL_W, height, MenuPanel.HEADER, false);
+		} else {
+			Render2D.roundedRect(g, panelX, panelY, PANEL_W, height, 4, 0xF014141A);
+			g.outline(panelX, panelY, PANEL_W, height, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 160));
+		}
 		int accent = ClickGuiPalette.accent1();
-		Render2D.text(g, "HUD", panelX + 6, panelY + 4, accent);
-		Render2D.textNoShadow(g, "Active", panelX + 51, panelY + 4, showAll ? Theme.textDim : accent);
-		Render2D.textNoShadow(g, "All", panelX + 94, panelY + 4, showAll ? accent : Theme.textDim);
-		Render2D.textNoShadow(g, collapsed ? "+" : "-", panelX + 120, panelY + 4, Theme.text);
+		int activeTab = ClickGuiPalette.future() ? Theme.text : accent;
+		if (ClickGuiPalette.future()) {
+			MenuPanel.title(g, panelX, panelY, PANEL_W, "HUD", null);
+			headerCell(g, 46, 43, "Active", !showAll, mouseX, mouseY);
+			headerCell(g, 89, 25, "All", showAll, mouseX, mouseY);
+			headerCell(g, 114, 17, collapsed ? "+" : "-", false, mouseX, mouseY);
+		} else {
+			Render2D.text(g, "HUD", panelX + 6, panelY + 4, accent);
+			Render2D.textNoShadow(g, "Active", panelX + 51, panelY + 4, showAll ? ClickGuiPalette.headerDim() : accent);
+			Render2D.textNoShadow(g, "All", panelX + 94, panelY + 4, showAll ? accent : ClickGuiPalette.headerDim());
+			Render2D.textNoShadow(g, collapsed ? "+" : "-", panelX + 120, panelY + 4, Theme.text);
+		}
 		if (collapsed) return;
 
-		int listTop = panelY + 15;
-		int listHeight = height - 19;
+		int listTop = panelY + panelTop();
+		int listHeight = height - panelTop() - panelBottom();
 		g.enableScissor(panelX, listTop, panelX + PANEL_W, listTop + listHeight);
 		int rowY = listTop - panelScroll;
 		for (HudWidget widget : widgets) {
-			if (rowY + PANEL_ROW >= listTop && rowY <= listTop + listHeight) {
-				if (Render2D.hovered(mouseX, mouseY, panelX + 2, rowY, PANEL_W - 8, PANEL_ROW)) {
-					g.fill(panelX + 2, rowY, panelX + PANEL_W - 6, rowY + PANEL_ROW, 0x30FFFFFF);
+			if (rowY + panelRow() >= listTop && rowY <= listTop + listHeight && ClickGuiPalette.future()) {
+				// a shown widget is filled like an enabled module
+				boolean hover = mouseY >= listTop && mouseY < listTop + listHeight
+						&& Render2D.hovered(mouseX, mouseY, panelX + 1, rowY, PANEL_W - 2, panelRow());
+				MenuPanel.row(g, panelX, rowY, PANEL_W, panelRow(), widget.isVisible(), hover);
+				if (selection.members.contains(widget)) {
+					Render2D.rect(g, panelX + 1, rowY, 2, panelRow() - 1, Theme.text);
+				}
+				ScrollingText.draw(g, widget.getDisplayName(), panelX + 5, rowY + 3, PANEL_W - 12,
+						MenuPanel.rowText(widget.isVisible(), hover));
+			} else if (rowY + panelRow() >= listTop && rowY <= listTop + listHeight) {
+				if (Render2D.hovered(mouseX, mouseY, panelX + 2, rowY, PANEL_W - 8, panelRow())) {
+					g.fill(panelX + 2, rowY, panelX + PANEL_W - 6, rowY + panelRow(), 0x30FFFFFF);
 				}
 				if (selection.members.contains(widget)) {
-					Render2D.rect(g, panelX + 2, rowY + 1, 2, PANEL_ROW - 2, ClickGuiPalette.accent1());
+					Render2D.rect(g, panelX + 2, rowY + 1, 2, panelRow() - 2, ClickGuiPalette.accent1());
 				}
 				ScrollingText.draw(g, widget.getDisplayName(), panelX + 6, rowY + 2, PANEL_W - 14,
 						widget.isVisible() ? ClickGuiPalette.accent1() : Theme.textDim);
 			}
-			rowY += PANEL_ROW;
+			rowY += panelRow();
 		}
 		g.disableScissor();
 
-		int contentHeight = widgets.size() * PANEL_ROW;
-		if (contentHeight > listHeight) {
+		int contentHeight = widgets.size() * panelRow();
+		if (ClickGuiPalette.future()) {
+			MenuPanel.scrollbar(g, panelX + PANEL_W, listTop, listHeight, contentHeight, panelScroll, 0);
+		} else if (contentHeight > listHeight) {
 			int barHeight = Math.max(listHeight * listHeight / contentHeight, 10);
 			int barY = listTop + (listHeight - barHeight) * panelScroll / (contentHeight - listHeight);
 			Render2D.rect(g, panelX + PANEL_W - 4, listTop, 2, listHeight, 0x40FFFFFF);
@@ -434,12 +484,22 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 		}
 	}
 
+	/** A control inside the title bar; what is active is drawn in full white. */
+	private void headerCell(GuiGraphicsExtractor g, int offset, int w, String label, boolean active, int mouseX, int mouseY) {
+		int x = panelX + offset;
+		boolean hover = Render2D.hovered(mouseX, mouseY, x, panelY, w, panelTop());
+		Render2D.rect(g, x, panelY + 1, 1, MenuPanel.HEADER - 1, FuturePalette.seam(150));
+		if (active || hover) Render2D.rect(g, x + 1, panelY + 1, w - 1, MenuPanel.HEADER - 1, ColorUtil.withAlpha(Theme.text, active ? 32 : 18));
+		Render2D.textNoShadow(g, label, x + (w + 1 - Render2D.width(label)) / 2, panelY + 2,
+				active || hover ? Theme.text : ClickGuiPalette.headerDim());
+	}
+
 	/** Left = toggle the widget, right = its settings popup, title strip drags. */
 	private boolean panelClicked(double mx, double my, int button, boolean shift) {
 		if (!Render2D.hovered(mx, my, panelX, panelY, PANEL_W, panelHeight())) {
 			return false;
 		}
-		if (my < panelY + 15) {
+		if (my < panelY + panelTop()) {
 			if (button == InputConstants.MOUSE_BUTTON_LEFT) {
 				double offset = mx - panelX;
 				if (offset >= 114) collapsed = !collapsed;
@@ -453,7 +513,7 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 			return true;
 		}
 		var widgets = UnluckyClient.INSTANCE.hud.widgets();
-		int index = ((int) my - panelY - 15 + panelScroll) / PANEL_ROW;
+		int index = ((int) my - panelY - panelTop() + panelScroll) / panelRow();
 		if (index >= 0 && index < widgets.size()) {
 			HudWidget widget = widgets.get(index);
 			if (button == InputConstants.MOUSE_BUTTON_LEFT) {
@@ -628,9 +688,9 @@ public class HudEditorScreen extends Screen implements BlursBackground {
 			return true;
 		}
 		if (!toolsHidden && !collapsed && Render2D.hovered(mouseX, mouseY, panelX, panelY, PANEL_W, panelHeight())) {
-			int listHeight = panelHeight() - 19;
-			int max = Math.max(UnluckyClient.INSTANCE.hud.widgets().size() * PANEL_ROW - listHeight, 0);
-			panelScroll = Math.clamp(panelScroll - (int) (scrollY * 18), 0, max);
+			int listHeight = panelHeight() - panelTop() - panelBottom();
+			int max = Math.max(UnluckyClient.INSTANCE.hud.widgets().size() * panelRow() - listHeight, 0);
+			panelScroll = Math.clamp(panelScroll - (int) (scrollY * MenuPanel.metric(20, 18)), 0, max);
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

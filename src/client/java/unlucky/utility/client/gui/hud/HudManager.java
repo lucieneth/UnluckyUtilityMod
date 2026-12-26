@@ -15,6 +15,7 @@ import unlucky.utility.client.config.ConfigManager;
 import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.hud.widgets.ArrayListWidget;
 import unlucky.utility.client.gui.hud.widgets.InfoWidget;
+import unlucky.utility.client.gui.hud.widgets.RadarWidget;
 import unlucky.utility.client.gui.hud.widgets.WatermarkWidget;
 import unlucky.utility.client.module.modules.hud.HudModule;
 import unlucky.utility.client.util.PerfDebug;
@@ -45,7 +46,7 @@ public final class HudManager {
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.PopCounterWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.SessionInfoWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.ItemCounterWidget());
-		addPrimary(new unlucky.utility.client.gui.hud.widgets.RadarWidget());
+		addPrimary(new RadarWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.CrystalMapWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.CompassBarWidget());
 		addPrimary(new unlucky.utility.client.gui.hud.widgets.CustomTextWidget());
@@ -56,6 +57,17 @@ public final class HudManager {
 	private void addPrimary(HudWidget widget) {
 		widget.markPrimaryInstance();
 		widgets.add(widget);
+	}
+
+	/** Keep the primary radar warm even with the HUD hidden. A wider copy extends coverage. */
+	public int radarRange() {
+		int range = 0;
+		for (HudWidget widget : widgets) {
+			if (widget instanceof RadarWidget radar && (radar.isPrimaryInstance() || radar.isVisible())) {
+				range = Math.max(range, radar.reach.getInt());
+			}
+		}
+		return range;
 	}
 
 	public List<HudWidget> widgets() {

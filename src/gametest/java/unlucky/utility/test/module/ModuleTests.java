@@ -12,6 +12,8 @@ public final class ModuleTests {
 			new TargetingTest(),
 			new MovementTest(),
 			new VisualsTest(),
+			new unlucky.utility.client.gui.atlas.AtlasTest(),
+			new ExplorerTest(),
 			new unlucky.utility.client.util.PlacementGhostTest(),
 			new RainbowEnchantTest(),
 			new AutomationTest(),

@@ -209,13 +209,13 @@ public final class SearchCheck {
 		context.takeScreenshot("widget_layout");
 		context.runOnClient(mc -> {
 			boolean locked = widget.isLayoutLocked();
-			click(mc.gui.screen(), 14, 47);
+			click(mc.gui.screen(), 14, 40);
 			require(locked != widget.isLayoutLocked(), "Layout toggle");
 			ctrl(mc.gui.screen(), InputConstants.KEY_Z);
 			require(locked == widget.isLayoutLocked(), "Undo in settings");
 			ctrl(mc.gui.screen(), InputConstants.KEY_Y);
 			require(locked != widget.isLayoutLocked(), "Redo in settings");
-			click(mc.gui.screen(), 14, 47);
+			click(mc.gui.screen(), 14, 40);
 			click(mc.gui.screen(), 111, 29);
 		});
 		context.waitTicks(2);
@@ -242,7 +242,7 @@ public final class SearchCheck {
 		context.waitTicks(2);
 		context.runOnClient(mc -> {
 			var screen = mc.gui.screen();
-			click(screen, (screen.width - 280) / 2 + 72, (screen.height - Math.min(240, screen.height - 60)) / 2 + 10);
+			click(screen, (screen.width - 280) / 2 + 72, (screen.height - Math.min(240, screen.height - 60)) / 2 + 18);
 		});
 		context.waitTicks(2);
 		context.takeScreenshot("config_backups");

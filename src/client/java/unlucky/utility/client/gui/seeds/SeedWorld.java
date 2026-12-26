@@ -49,6 +49,18 @@ final class SeedWorld {
 	}
 
 	private final NoiseBiomeResolver resolver;
+	private final long seed;
+	private final BiomeSource source;
+	private final RandomState random;
+	private final Holder<NoiseGeneratorSettings> generatorSettings;
+	private SeedStructures structures;
+
+	synchronized SeedStructures structures() {
+		if (structures == null) {
+			structures = new SeedStructures(Data.LOOKUP, seed, source, random, generatorSettings, resolver);
+		}
+		return structures;
+	}
 	private final int quartY;
 	/** Biome paths, sorted; a sample is an index into this. */
 	final List<String> biomes = new ArrayList<>();
@@ -57,7 +69,8 @@ final class SeedWorld {
 	SeedWorld(long seed, Dimension dimension, int blockY) {
 		HolderLookup.Provider data = Data.LOOKUP;
 		var presets = data.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST);
-		BiomeSource source = switch (dimension) {
+		this.seed = seed;
+		source = switch (dimension) {
 			case OVERWORLD -> MultiNoiseBiomeSource.createFromPreset(
 					presets.getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));
 			case NETHER -> MultiNoiseBiomeSource.createFromPreset(
@@ -69,8 +82,8 @@ final class SeedWorld {
 			case NETHER -> NoiseGeneratorSettings.NETHER;
 			case END -> NoiseGeneratorSettings.END;
 		};
-		RandomState random = RandomState.createForTesting(data.lookupOrThrow(Registries.NOISE), seed,
-				data.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings).value());
+		generatorSettings = data.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings);
+		random = RandomState.createForTesting(data.lookupOrThrow(Registries.NOISE), seed, generatorSettings.value());
 		resolver = source.createUncachedResolver(random);
 		quartY = blockY >> 2;
 		List<Holder<Biome>> holders = new ArrayList<>(source.possibleBiomes());

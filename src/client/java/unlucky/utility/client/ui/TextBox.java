@@ -6,6 +6,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.util.StringUtil;
 import com.mojang.blaze3d.platform.InputConstants;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.util.Render2D;
 
 /**
@@ -207,14 +208,14 @@ public class TextBox {
 				if (s < e) {
 					int x1 = x + Render2D.width(text.substring(scroll, s));
 					int x2 = x + Render2D.width(text.substring(scroll, e));
-					Render2D.rect(g, x1, y, x2 - x1, FONT_HEIGHT, (Theme.accent1 & 0x00FFFFFF) | 0x66000000);
+					Render2D.rect(g, x1, y, x2 - x1, FONT_HEIGHT, (ClickGuiPalette.accent1() & 0x00FFFFFF) | 0x66000000);
 				}
 			}
 			Render2D.textNoShadow(g, visible, x, y, Theme.text);
 		}
 		if (focused && (System.currentTimeMillis() % 1000) < 500) {
 			int cx = x + Render2D.width(text.substring(scroll, Math.min(caret, scroll + visible.length())));
-			Render2D.rect(g, cx, y, 1, FONT_HEIGHT, Theme.accent1);
+			Render2D.rect(g, cx, y, 1, FONT_HEIGHT, ClickGuiPalette.accent1());
 		}
 	}
 

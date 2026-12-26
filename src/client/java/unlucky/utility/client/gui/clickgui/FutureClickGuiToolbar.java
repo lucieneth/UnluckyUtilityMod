@@ -22,7 +22,8 @@ public final class FutureClickGuiToolbar {
 	public static final int FRIENDS = ClickGuiToolbar.FRIENDS;
 	public static final int CONSOLE = ClickGuiToolbar.CONSOLE;
 	public static final int CONFIGS = ClickGuiToolbar.CONFIGS;
-	public static final int CLOSE = 5;
+	public static final int WAYPOINTS = ClickGuiToolbar.WAYPOINTS;
+	public static final int CLOSE = 6;
 
 	private static final int CELL = 22;
 	private static final int BAR_W = 26;
@@ -30,9 +31,10 @@ public final class FutureClickGuiToolbar {
 	private static final int GAP = 1;
 	private static final int EDGE = 4;
 	private static final int ICON = 12;
-	private static final String[] LABELS = {"ClickGUI", "HUD Editor", "Friends", "Console", "Configs", "Close"};
+	private static final String[] LABELS = {"ClickGUI", "HUD Editor", "Friends", "Console", "Configs", "Waypoints", "Close"};
 	private static final Identifier[] ICONS = {
-			icon("mouse"), icon("hud_editor"), icon("friends"), icon("console"), icon("settings"), icon("close")};
+			icon("mouse"), icon("hud_editor"), icon("friends"), icon("console"), icon("settings"),
+			icon("waypoints"), icon("close")};
 
 	private FutureClickGuiToolbar() {
 	}

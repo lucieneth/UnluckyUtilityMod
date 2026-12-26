@@ -1,5 +1,7 @@
 package unlucky.utility.client.gui.console;
 
+import unlucky.utility.client.util.ColorUtil;
+import unlucky.utility.client.gui.clickgui.component.ScrollingText;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,13 +12,13 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.command.CommandManager;
 import unlucky.utility.client.gui.BlursBackground;
-import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.clickgui.ClickGuiToolbar;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiToolbar;
-import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.Render2D;
@@ -108,38 +110,33 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
-		int mouseX = g.mouseX();
-		int mouseY = g.mouseY();
-		float a = g.partialTicks();
-		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
-			FrameBlur.claim(g);
-		}
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x50 << 24);
+		MenuPanel.background(g, 80);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g) {
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
-		float a = g.partialTicks();
 		// frame + title bar
-		Render2D.rect(g, winX - 2, winY - 2, winW + 4, winH + 4, Theme.frame);
-		Render2D.rect(g, winX, winY, winW, winH, Theme.window);
-		g.outline(winX, winY, winW, winH, Theme.frameBevel);
-		Render2D.rect(g, winX + 1, winY + TITLE_H - 1, winW - 2, 1, Theme.borderDark);
-		Render2D.text(g, "Console", winX + PAD, winY + 5, Theme.text);
+		boolean future = ClickGuiPalette.future();
+		MenuPanel.window(g, winX, winY, winW, winH, titleH() - 1);
+		if (!future) Render2D.rect(g, winX + 1, winY + TITLE_H - 1, winW - 2, 1, Theme.borderDark);
+		if (future) MenuPanel.title(g, winX, winY, winW, "Console", null);
+		else Render2D.text(g, "Console", winX + PAD, winY + 5, Theme.text);
 
 		// close cross, CS-style top right
-		boolean closeHover = Render2D.hovered(mouseX, mouseY, closeX(), winY + 3, 12, 12);
-		Render2D.textNoShadow(g, "x", closeX() + 3, winY + 5, closeHover ? 0xFFFF5555 : Theme.textDim);
+		boolean closeHover = Render2D.hovered(mouseX, mouseY, closeX(), winY + MenuPanel.metric(0, 3), 12, 12);
+		Render2D.textNoShadow(g, "x", closeX() + 3, winY + MenuPanel.metric(2, 5), closeHover ? 0xFFFF5555 : ClickGuiPalette.headerDim());
 
 		// output pane
-		int outTop = winY + TITLE_H + 4;
-		int outBottom = winY + winH - PAD - INPUT_H - 6;
-		int outX = winX + PAD;
-		int outW = winW - 2 * PAD;
-		Render2D.rect(g, outX - 1, outTop - 1, outW + 2, outBottom - outTop + 2, Theme.borderDark);
-		Render2D.rect(g, outX, outTop, outW, outBottom - outTop, Theme.sidebar);
+		int outTop = winY + titleH() + MenuPanel.metric(0, 4);
+		int outBottom = inputY() - MenuPanel.metric(1, 6);
+		int outX = winX + pad();
+		int outW = winW - 2 * pad();
+		if (!future) {
+			g.outline(outX - 1, outTop - 1, outW + 2, outBottom - outTop + 2, ClickGuiPalette.edge());
+			Render2D.rect(g, outX, outTop, outW, outBottom - outTop, ClickGuiPalette.inset());
+		}
 
 		int visible = Math.max(1, (outBottom - outTop - 6) / LINE_H);
 		scroll = Math.clamp(scroll, 0, Math.max(0, LOG.size() - visible));
@@ -149,7 +146,7 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 		int lineY = outBottom - 4 - (end - start) * LINE_H;
 		for (int i = start; i < end; i++) {
 			Line line = LOG.get(i);
-			Render2D.textNoShadow(g, line.text(), outX + 4, lineY + 2, line.color());
+			Render2D.textNoShadow(g, line.text(), outX + MenuPanel.metric(5, 4), lineY + 2, line.color());
 			lineY += LINE_H;
 		}
 		g.disableScissor();
@@ -160,22 +157,31 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 			int barH = Math.max(viewH * visible / LOG.size(), 10);
 			int maxScroll = LOG.size() - visible;
 			int barY = outTop + (viewH - barH) * (maxScroll - scroll) / maxScroll;
-			Render2D.rect(g, outX + outW - 3, outTop, 2, viewH, Theme.surface);
-			Render2D.verticalGradient(g, outX + outW - 3, barY, 2, barH, Theme.accent1, Theme.accent2);
+			if (future) {
+				MenuPanel.scrollbar(g, winX + winW, outTop, viewH, viewH * LOG.size() / visible,
+						(viewH * LOG.size() / visible - viewH) * (maxScroll - scroll) / maxScroll, 0);
+			} else {
+				Render2D.rect(g, outX + outW - 3, outTop, 2, viewH, ClickGuiPalette.inset());
+				Render2D.verticalGradient(g, outX + outW - 3, barY, 2, barH, ClickGuiPalette.accent1(), ClickGuiPalette.accent2());
+			}
 		}
 
 		// input line + submit
 		int inY = inputY();
 		int submitW = 44;
 		int inW = inputW();
-		Render2D.rect(g, outX - 1, inY - 1, inW + 2, INPUT_H + 2, Theme.borderDark);
-		Render2D.rect(g, outX, inY, inW, INPUT_H, Theme.surface);
-		INPUT.render(g, outX + 4, inY + 4, inW - 8, true, "help");
-		boolean submitHover = Render2D.hovered(mouseX, mouseY, submitX(), inY, submitW, INPUT_H);
-		Render2D.rect(g, submitX() - 1, inY - 1, submitW + 2, INPUT_H + 2, Theme.borderDark);
-		Render2D.rect(g, submitX(), inY, submitW, INPUT_H, submitHover ? Theme.surface : Theme.sidebar);
-		Render2D.textNoShadow(g, "Submit", submitX() + (submitW - Render2D.width("Submit")) / 2, inY + 4,
-				submitHover ? Theme.text : Theme.textDim);
+		boolean submitHover = Render2D.hovered(mouseX, mouseY, submitX(), inY, submitW, inputH());
+		if (future) {
+			MenuPanel.seam(g, winX, inY - 1, winW);
+			Render2D.rect(g, outX, inY, inW, inputH(), ColorUtil.withAlpha(ClickGuiPalette.accent1(), 54));
+			MenuPanel.cell(g, submitX(), inY, submitW, inputH(), "Submit", false, submitHover);
+		} else {
+			MenuPanel.field(g, outX, inY, inW, INPUT_H);
+			MenuPanel.button(g, submitX(), inY, submitW, INPUT_H, submitHover);
+			Render2D.textNoShadow(g, "Submit", submitX() + (submitW - Render2D.width("Submit")) / 2, inY + 4,
+					submitHover ? Theme.text : Theme.textDim);
+		}
+		INPUT.render(g, inputTextX(), inY + MenuPanel.metric(3, 4), inW - 8, true, "help");
 
 		// resize grip: three diagonal ticks in the bottom-right corner
 		boolean gripHover = resizing || Render2D.hovered(mouseX, mouseY, winX + winW - 10, winY + winH - 10, 10, 10);
@@ -199,20 +205,39 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 		}
 	}
 
+	// Future: output and input run to the window's edges, on the glass itself.
+
+	private static int titleH() {
+		return MenuPanel.metric(MenuPanel.HEADER + 1, TITLE_H);
+	}
+
+	private static int pad() {
+		return MenuPanel.metric(1, PAD);
+	}
+
+	private static int inputH() {
+		return MenuPanel.metric(MenuPanel.ROW - 1, INPUT_H);
+	}
+
 	private int closeX() {
-		return winX + winW - 15;
+		return winX + winW - MenuPanel.metric(13, 15);
 	}
 
 	private int inputY() {
-		return winY + winH - PAD - INPUT_H;
+		return winY + winH - pad() - inputH();
 	}
 
 	private int inputW() {
-		return winW - 2 * PAD - 44 - 4;
+		return submitX() - winX - pad() - MenuPanel.metric(0, 4);
 	}
 
+	private int inputTextX() {
+		return winX + pad() + MenuPanel.metric(5, 4);
+	}
+
+	/** Under Future the button stops short of the resize grip in the corner. */
 	private int submitX() {
-		return winX + winW - PAD - 44;
+		return winX + winW - MenuPanel.metric(11, PAD) - 44;
 	}
 
 	private void submit() {
@@ -250,7 +275,7 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 			return true;
 		}
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-			if (Render2D.hovered(mx, my, closeX(), winY + 3, 12, 12)) {
+			if (Render2D.hovered(mx, my, closeX(), winY + MenuPanel.metric(0, 3), 12, 12)) {
 				onClose();
 				return true;
 			}
@@ -258,16 +283,16 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 				resizing = true;
 				return true;
 			}
-			if (Render2D.hovered(mx, my, submitX(), inputY(), 44, INPUT_H)) {
+			if (Render2D.hovered(mx, my, submitX(), inputY(), 44, inputH())) {
 				submit();
 				return true;
 			}
-			if (Render2D.hovered(mx, my, winX + PAD, inputY(), inputW(), INPUT_H)) {
-				INPUT.click(mx - (winX + PAD + 4));
+			if (Render2D.hovered(mx, my, winX + pad(), inputY(), inputW(), inputH())) {
+				INPUT.click(mx - inputTextX());
 				draggingInput = true;
 				return true;
 			}
-			if (Render2D.hovered(mx, my, winX, winY, winW, TITLE_H)) {
+			if (Render2D.hovered(mx, my, winX, winY, winW, titleH())) {
 				draggingWindow = true;
 				dragOffsetX = (int) mx - winX;
 				dragOffsetY = (int) my - winY;
@@ -290,7 +315,7 @@ public class ConsoleScreen extends Screen implements BlursBackground {
 			return true;
 		}
 		if (draggingInput) {
-			INPUT.drag(event.x() - (winX + PAD + 4));
+			INPUT.drag(event.x() - inputTextX());
 			return true;
 		}
 		return super.mouseDragged(event, dx, dy);

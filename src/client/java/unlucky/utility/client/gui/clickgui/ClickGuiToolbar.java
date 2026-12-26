@@ -22,15 +22,17 @@ public final class ClickGuiToolbar {
 	public static final int FRIENDS = 2;
 	public static final int CONSOLE = 3;
 	public static final int CONFIGS = 4;
+	public static final int WAYPOINTS = 5;
 
 	private static final int BTN = 28;
 	private static final int H = 22;
 	private static final int PAD = 6;
 	private static final int ICON = 14;
 	private static final int Y = 6;
-	private static final String[] LABELS = {"ClickGUI", "HUD Editor", "Friends", "Console", "Configs", "Close"};
+	private static final String[] LABELS = {"ClickGUI", "HUD Editor", "Friends", "Console", "Configs", "Waypoints", "Close"};
 	private static final Identifier[] ICONS = {
-			icon("mouse"), icon("hud_editor"), icon("friends"), icon("console"), icon("settings"), icon("close")};
+			icon("mouse"), icon("hud_editor"), icon("friends"), icon("console"), icon("settings"),
+			icon("waypoints"), icon("close")};
 
 	private ClickGuiToolbar() {
 	}
@@ -77,6 +79,7 @@ public final class ClickGuiToolbar {
 			case FRIENDS -> mc.gui.setScreen(new unlucky.utility.client.gui.friends.FriendsScreen(parent));
 			case CONSOLE -> mc.gui.setScreen(new unlucky.utility.client.gui.console.ConsoleScreen(parent));
 			case CONFIGS -> mc.gui.setScreen(new unlucky.utility.client.gui.configs.ConfigsScreen(parent));
+			case WAYPOINTS -> mc.gui.setScreen(new unlucky.utility.client.gui.waypoints.WaypointsScreen(parent));
 			default -> { }
 		}
 	}

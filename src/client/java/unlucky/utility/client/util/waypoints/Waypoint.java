@@ -25,12 +25,17 @@ public class Waypoint {
 	public String name;
 	public BlockPos pos;
 	public String dimension;
+	/** The server or save it belongs to, null for one saved before that was recorded: shown everywhere. */
+	public String world;
 	public int color;
+	/** Height still a guess: replaced by the ground once that chunk is loaded. */
+	public boolean ground;
 	public boolean visible = true;
 	public boolean death;
 	public NearAction nearAction = NearAction.KEEP;
 	public int nearDistance = 5;
-	public int maxVisible = 5000;
+	/** Blocks beyond which it is not drawn, 0 for no limit. */
+	public int maxVisible;
 
 	public Waypoint(UUID id, long createdAt, String name, BlockPos pos, String dimension, int color) {
 		this.id = id;
@@ -43,5 +48,6 @@ public class Waypoint {
 
 	public Waypoint(String name, BlockPos pos, String dimension, int color) {
 		this(UUID.randomUUID(), System.currentTimeMillis(), name, pos, dimension, color);
+		world = WaypointManager.currentWorld();
 	}
 }

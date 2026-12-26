@@ -19,6 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
 import unlucky.utility.client.UnluckyClientMod;
 
 /**
@@ -78,6 +79,20 @@ public final class WorldRecordStore {
 	 */
 	public WorldRecordStore(String name) {
 		this.name = name;
+	}
+
+	/** The server's address or the save's folder (names repeat, folders do not); null outside a world. */
+	public static String currentWorld() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) {
+			return null;
+		}
+		var local = mc.getSingleplayerServer();
+		if (local != null) {
+			return "sp:" + local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
+		}
+		ServerData server = mc.getCurrentServer();
+		return server == null ? null : "mp:" + server.ip.trim().toLowerCase(Locale.ROOT);
 	}
 
 	private Path directory() {

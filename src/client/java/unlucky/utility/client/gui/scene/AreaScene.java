@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.Render2D;
@@ -209,7 +210,7 @@ public final class AreaScene {
 		}
 
 		canvas.wireframe(bounds[0].getX(), bounds[0].getY(), bounds[0].getZ(), bounds[1].getX() + 1,
-				bounds[1].getY() + 1, bounds[1].getZ() + 1, Theme.accent1, 1.5f);
+				bounds[1].getY() + 1, bounds[1].getZ() + 1, ClickGuiPalette.accent1(), 1.5f);
 		if (clipped) {
 			canvas.wireframe(minX, minY, minZ, minX + sx, minY + sy, minZ + sz, 0x60FFFFFF, 1.0f);
 		}
@@ -218,8 +219,8 @@ public final class AreaScene {
 			float pulse = (float) (0.5 + 0.5 * Math.sin(now / 160.0));
 			List<float[]> hull = canvas.hull(target.getX() - 0.04, target.getY() - 0.04, target.getZ() - 0.04,
 					target.getX() + 1.04, target.getY() + 1.04, target.getZ() + 1.04);
-			canvas.fill(hull, ColorUtil.withAlpha(Theme.accent2, (int) (40 + 60 * pulse)));
-			canvas.outline(hull, Theme.accent2, 2.0f);
+			canvas.fill(hull, ColorUtil.withAlpha(ClickGuiPalette.accent2(), (int) (40 + 60 * pulse)));
+			canvas.outline(hull, ClickGuiPalette.accent2(), 2.0f);
 		}
 
 		BlockPos[] corners = source.corners();
@@ -232,7 +233,7 @@ public final class AreaScene {
 			BlockPos c = corners[n];
 			handles[n] = canvas.hull(c.getX() + 0.15, c.getY() + 0.15, c.getZ() + 0.15, c.getX() + 0.85,
 					c.getY() + 0.85, c.getZ() + 0.85);
-			canvas.fill(handles[n], ColorUtil.withAlpha(Theme.accent2, n == hover ? 200 : 110));
+			canvas.fill(handles[n], ColorUtil.withAlpha(ClickGuiPalette.accent2(), n == hover ? 200 : 110));
 			canvas.outline(handles[n], 0xFFFFFFFF, n == hover ? 2.0f : 1.0f);
 		}
 		canvas.draw(g);

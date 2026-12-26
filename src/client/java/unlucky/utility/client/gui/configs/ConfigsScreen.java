@@ -1,5 +1,7 @@
 package unlucky.utility.client.gui.configs;
 
+import unlucky.utility.client.gui.clickgui.component.ScrollingText;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,14 +19,13 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.config.ConfigManager;
 import unlucky.utility.client.gui.BlursBackground;
-import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.gui.clickgui.ClickGuiToolbar;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiToolbar;
-import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.ColorUtil;
@@ -56,7 +57,11 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d.M.yyyy  HH:mm:ss");
 
 	private static final TextBox NAME = new TextBox();
-	private static int scroll;
+	private static final GuiMotion.Scroll SCROLL = new GuiMotion.Scroll();
+	private static final String[] TABS = {"Configs", "Backups", "Performance", "What's New"};
+	private static final String[] ACTIONS = {"Open folder", "Import", "Export"};
+	/** Where the list was last drawn, which is what clicks are tested against. */
+	private int scroll;
 
 	private int windowX;
 	private int windowY;
@@ -99,81 +104,89 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
-		int mouseX = g.mouseX();
-		int mouseY = g.mouseY();
-		float a = g.partialTicks();
-		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
-			FrameBlur.claim(g);
-		}
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x50 << 24);
+		MenuPanel.background(g, 80);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g) {
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
-		float a = g.partialTicks();
-		Render2D.rect(g, windowX - 2, windowY - 2, W + 4, windowH + 4, Theme.frame);
-		Render2D.rect(g, windowX, windowY, W, windowH, Theme.window);
-		g.outline(windowX, windowY, W, windowH, Theme.frameBevel);
+		GuiMotion.beginFrame();
+		boolean future = ClickGuiPalette.future();
+		MenuPanel.window(g, windowX, windowY, W, windowH, MenuPanel.metric(MenuPanel.HEADER, 19));
 
-		int x = windowX + PAD;
-		int y = windowY + PAD;
-		Render2D.textNoShadow(g, "Configs", x, y, backups ? Theme.textDim : Theme.text);
-		Render2D.textNoShadow(g, "Backups", x + 53, y, backups ? Theme.text : Theme.textDim);
-		Render2D.rect(g, x + (backups ? 53 : 0), y + 10, Render2D.width(backups ? "Backups" : "Configs"), 1, ClickGuiPalette.accent1());
-		toolLink(g, x + 116, y, "Performance", mouseX, mouseY);
-		toolLink(g, x + 198, y, "What's New", mouseX, mouseY);
-		y += 14;
-
-		if (backups) {
-			Render2D.textNoShadow(g, "Restore also backs up your current settings.", x, y + 4, Theme.textDim);
+		int x = windowX + MenuPanel.metric(6, PAD);
+		int y = fieldY();
+		String notice = "Restore also backs up your current settings.";
+		boolean saveHover = Render2D.hovered(mouseX, mouseY, saveX(), y, saveW(), fieldH());
+		boolean error = status.startsWith("§c");
+		String statusText = error ? status.substring(2) : status;
+		if (future) {
+			MenuPanel.title(g, windowX, windowY, W, "Configs", "[" + profiles.size() + "]");
+			MenuPanel.cells(g, windowX, windowY + MenuPanel.HEADER + 1, W, MenuPanel.HEADER + 1, TABS, backups ? 1 : 0, mouseX, mouseY);
+			MenuPanel.fieldRow(g, windowX, y, W, !backups, false);
+			if (backups) {
+				ScrollingText.draw(g, notice, x, y + 3, W - 12, Theme.textDim);
+			} else {
+				MenuPanel.cell(g, saveX(), y, saveW(), fieldH(), "Save", false, saveHover);
+			}
+			if (!status.isEmpty()) {
+				MenuPanel.seam(g, windowX, listBottom(), W);
+				ScrollingText.draw(g, statusText, x, listBottom() + 4, W - 12, error ? 0xFFFF5555 : statusColor);
+			}
 		} else {
-			// name field + Save
-			int saveW = 34;
-			int fieldW = W - 2 * PAD - saveW - 4;
-			Render2D.rect(g, x - 1, y - 1, fieldW + 2, FIELD_H + 2, Theme.borderDark);
-			Render2D.rect(g, x, y, fieldW, FIELD_H, Theme.surface);
-			NAME.render(g, x + 4, y + 4, fieldW - 8, true, "Config name...");
-			boolean saveHover = Render2D.hovered(mouseX, mouseY, saveX(), y, saveW, FIELD_H);
-			Render2D.rect(g, saveX() - 1, y - 1, saveW + 2, FIELD_H + 2, Theme.borderDark);
-			Render2D.rect(g, saveX(), y, saveW, FIELD_H, saveHover ? Theme.surface : Theme.sidebar);
-			Render2D.textNoShadow(g, "Save", saveX() + (saveW - Render2D.width("Save")) / 2, y + 4,
-					saveHover ? Theme.text : Theme.textDim);
+			int titleY = windowY + PAD;
+			Render2D.textNoShadow(g, "Configs", x, titleY, backups ? ClickGuiPalette.headerDim() : Theme.text);
+			Render2D.textNoShadow(g, "Backups", x + 53, titleY, backups ? Theme.text : ClickGuiPalette.headerDim());
+			Render2D.rect(g, x + (backups ? 53 : 0), titleY + 10, Render2D.width(backups ? "Backups" : "Configs"), 1, ClickGuiPalette.accent1());
+			toolLink(g, x + 116, titleY, "Performance", mouseX, mouseY);
+			toolLink(g, x + 198, titleY, "What's New", mouseX, mouseY);
+			if (backups) {
+				Render2D.textNoShadow(g, notice, x, y + 4, Theme.textDim);
+			} else {
+				MenuPanel.field(g, x, y, fieldW(), FIELD_H);
+				MenuPanel.button(g, saveX(), y, saveW(), FIELD_H, saveHover);
+				Render2D.textNoShadow(g, "Save", saveX() + (saveW() - Render2D.width("Save")) / 2, y + 4,
+						saveHover ? Theme.text : Theme.textDim);
+			}
+			y += FIELD_H + 4;
+			if (status.isEmpty()) {
+				Render2D.textNoShadow(g, profiles.size() + " saved", x, y, Theme.textDim);
+			} else {
+				ScrollingText.draw(g, statusText, x, y, W - 2 * PAD, error ? 0xFFFF5555 : statusColor);
+			}
 		}
-		y += FIELD_H + 4;
-
-		if (status.isEmpty()) {
-			Render2D.textNoShadow(g, profiles.size() + " saved", x, y, Theme.textDim);
-		} else {
-			boolean error = status.startsWith("§c");
-			unlucky.utility.client.gui.clickgui.component.ScrollingText.draw(g, error ? status.substring(2) : status,
-					x, y, W - 2 * PAD, error ? 0xFFFF5555 : statusColor);
+		if (!backups) {
+			NAME.render(g, fieldTextX(), fieldY() + MenuPanel.metric(3, 4), fieldTextW(), true, "Config name...");
 		}
-		y += 11;
 
 		// profile list
-		int listTop = y;
-		int listBottom = windowY + windowH - PAD - FIELD_H - 6;
+		int listTop = listTop();
+		int listBottom = listBottom();
 		int contentH = profiles.size() * ROW_H;
-		scroll = Math.clamp(scroll, 0, Math.max(0, contentH - (listBottom - listTop)));
+		scroll = SCROLL.display(Math.max(0, contentH - (listBottom - listTop)));
 		g.enableScissor(windowX, listTop, windowX + W, listBottom);
 		if (profiles.isEmpty()) {
 			Render2D.textNoShadow(g, backups ? "Backups appear after your first change." : "No configs yet — name one and hit Save", x, listTop + 4, Theme.textDim);
 		}
 		int rowY = listTop - scroll;
+		int rowTextX = x + MenuPanel.metric(0, 4);
 		for (Path profile : profiles) {
 			if (rowY + ROW_H >= listTop && rowY <= listBottom) {
-				boolean rowHover = Render2D.hovered(mouseX, mouseY, x, rowY, W - 2 * PAD, ROW_H);
-				if (rowHover) {
-					Render2D.rect(g, x, rowY, W - 2 * PAD, ROW_H, Theme.surface);
+				boolean rowHover = mouseY >= listTop && mouseY < listBottom && (future
+						? Render2D.hovered(mouseX, mouseY, windowX + 1, rowY, W - 2, ROW_H)
+						: Render2D.hovered(mouseX, mouseY, x, rowY, W - 2 * PAD, ROW_H));
+				if (future) {
+					MenuPanel.row(g, windowX, rowY, W, ROW_H, false, rowHover);
+				} else if (rowHover) {
+					Render2D.rect(g, x, rowY, W - 2 * PAD, ROW_H, ClickGuiPalette.hover());
 				}
 				if (backups) {
-					Render2D.textNoShadow(g, modified(profile), x + 4, rowY + 8, Theme.text);
+					Render2D.textNoShadow(g, modified(profile), rowTextX, rowY + 8, Theme.text);
 				} else {
 					g.enableScissor(x, rowY, loadX() - 3, rowY + ROW_H);
-					Render2D.textNoShadow(g, ConfigManager.profileName(profile), x + 4, rowY + 4, Theme.text);
-					Render2D.textNoShadow(g, modified(profile), x + 4, rowY + 13, Theme.textDim);
+					Render2D.textNoShadow(g, ConfigManager.profileName(profile), rowTextX, rowY + 4, Theme.text);
+					Render2D.textNoShadow(g, modified(profile), rowTextX, rowY + 13, Theme.textDim);
 					boolean removeHover = Render2D.hovered(mouseX, mouseY, removeX(), rowY, 12, ROW_H);
 					g.disableScissor();
 					Render2D.textNoShadow(g, "x", removeX() + 3, rowY + 8,
@@ -181,33 +194,28 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 				}
 				String action = backups ? "Restore" : "Load";
 				int actionW = backups ? 50 : 30;
-				boolean loadHover = Render2D.hovered(mouseX, mouseY, loadX(), rowY + 4, actionW, FIELD_H);
-				Render2D.rect(g, loadX(), rowY + 4, actionW, FIELD_H, loadHover ? Theme.surface : Theme.sidebar);
-				Render2D.textNoShadow(g, action, loadX() + (actionW - Render2D.width(action)) / 2, rowY + 8,
+				boolean loadHover = Render2D.hovered(mouseX, mouseY, loadX(), rowY + MenuPanel.metric(0, 4), actionW, MenuPanel.metric(ROW_H - 1, FIELD_H));
+				if (future) MenuPanel.cell(g, loadX(), rowY, actionW, ROW_H - 1, action, false, loadHover);
+				else Render2D.rect(g, loadX(), rowY + 4, actionW, FIELD_H, loadHover ? ClickGuiPalette.hover() : ClickGuiPalette.inset());
+				if (!future) Render2D.textNoShadow(g, action, loadX() + (actionW - Render2D.width(action)) / 2, rowY + 8,
 						loadHover ? ClickGuiPalette.accent1() : Theme.textDim);
 			}
 			rowY += ROW_H;
 		}
 		g.disableScissor();
 
-		// scrollbar
-		int viewH = listBottom - listTop;
-		if (contentH > viewH) {
-			int barH = Math.max(viewH * viewH / contentH, 10);
-			int barY = listTop + (viewH - barH) * scroll / Math.max(1, contentH - viewH);
-			Render2D.rect(g, windowX + W - 4, listTop, 2, viewH, Theme.surface);
-			Render2D.verticalGradient(g, windowX + W - 4, barY, 2, barH, ClickGuiPalette.accent1(), ClickGuiPalette.accent2());
-		}
+		MenuPanel.scrollbar(g, windowX + W, listTop, listBottom - listTop, contentH, scroll, Theme.sidebar);
 
 		// bottom action row: Open folder / Import / Export
 		int by = bottomY();
-		String[] labels = {"Open folder", "Import", "Export"};
 		int bx = x;
-		for (String label : labels) {
+		if (future) {
+			MenuPanel.seam(g, windowX, by - 1, W);
+			MenuPanel.cells(g, windowX, by, W, MenuPanel.ROW, ACTIONS, -1, mouseX, mouseY);
+		} else for (String label : ACTIONS) {
 			int bw = buttonW();
 			boolean hover = Render2D.hovered(mouseX, mouseY, bx, by, bw, FIELD_H);
-			Render2D.rect(g, bx - 1, by - 1, bw + 2, FIELD_H + 2, Theme.borderDark);
-			Render2D.rect(g, bx, by, bw, FIELD_H, hover ? Theme.surface : Theme.sidebar);
+			MenuPanel.button(g, bx, by, bw, FIELD_H, hover);
 			Render2D.textNoShadow(g, label, bx + (bw - Render2D.width(label)) / 2, by + 4,
 					hover ? Theme.text : Theme.textDim);
 			bx += bw + 4;
@@ -236,8 +244,15 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 		}
 	}
 
+	// Future: tabs and the name field as full-width rows, the list to the window's edges
+	// and the status line above the footer. Otherwise everything is inset by PAD.
+
+	private int saveW() {
+		return MenuPanel.metric(39, 34);
+	}
+
 	private int saveX() {
-		return windowX + W - PAD - 34;
+		return windowX + W - saveW() - MenuPanel.metric(1, PAD);
 	}
 
 	private int loadX() {
@@ -249,19 +264,61 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 	}
 
 	private int fieldX() {
-		return windowX + PAD;
+		return windowX + MenuPanel.metric(1, PAD);
 	}
 
 	private int fieldY() {
-		return windowY + PAD + 14;
+		return windowY + MenuPanel.metric(2 * MenuPanel.HEADER + 2, PAD + 14);
+	}
+
+	private int fieldH() {
+		return MenuPanel.metric(MenuPanel.ROW - 1, FIELD_H);
+	}
+
+	private int fieldW() {
+		return saveX() - fieldX() - MenuPanel.metric(0, 4);
+	}
+
+	private int fieldTextX() {
+		return fieldX() + MenuPanel.metric(5, 4);
+	}
+
+	private int fieldTextW() {
+		return fieldW() - MenuPanel.metric(10, 8);
 	}
 
 	private int listTop() {
-		return fieldY() + FIELD_H + 4 + 11;
+		return fieldY() + MenuPanel.metric(MenuPanel.ROW, FIELD_H + 4 + 11);
+	}
+
+	private int listBottom() {
+		return bottomY() - (ClickGuiPalette.future() ? status.isEmpty() ? 1 : 1 + MenuPanel.ROW : 6);
 	}
 
 	private int bottomY() {
-		return windowY + windowH - PAD - FIELD_H;
+		return windowY + windowH - MenuPanel.metric(MenuPanel.ROW, PAD + FIELD_H);
+	}
+
+	/** Header tab under the pointer: Configs, Backups, Performance, What's New, or -1. */
+	private int tabAt(double mx, double my) {
+		if (ClickGuiPalette.future()) {
+			return MenuPanel.cellAt(mx, my, windowX, windowY + MenuPanel.HEADER + 1, W, MenuPanel.HEADER, TABS.length);
+		}
+		int x = windowX + PAD;
+		int y = windowY + PAD - 2;
+		if (Render2D.hovered(mx, my, x + 113, y, 72, 14)) return 2;
+		if (Render2D.hovered(mx, my, x + 195, y, 72, 14)) return 3;
+		return Render2D.hovered(mx, my, x, y, 101, 14) ? mx >= x + 50 ? 1 : 0 : -1;
+	}
+
+	private int actionAt(double mx, double my) {
+		if (ClickGuiPalette.future()) {
+			return MenuPanel.cellAt(mx, my, windowX, bottomY(), W, MenuPanel.ROW - 1, ACTIONS.length);
+		}
+		for (int i = 0; i < ACTIONS.length; i++) {
+			if (Render2D.hovered(mx, my, windowX + PAD + i * (buttonW() + 4), bottomY(), buttonW(), FIELD_H)) return i;
+		}
+		return -1;
 	}
 
 	private int buttonW() {
@@ -284,7 +341,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 
 	private void toolLink(GuiGraphicsExtractor g, int x, int y, String label, int mx, int my) {
 		Render2D.textNoShadow(g, label, x, y, Render2D.hovered(mx, my, x - 3, y - 2, 72, 14)
-				? ClickGuiPalette.accent1() : Theme.textDim);
+				? ClickGuiPalette.accent1() : ClickGuiPalette.headerDim());
 	}
 
 	private void review(Path profile, boolean importing) {
@@ -347,58 +404,53 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 			return super.mouseClicked(event, doubleClick);
 		}
-		if (Render2D.hovered(mx, my, fieldX() + 113, windowY + PAD - 2, 72, 14)) {
-			minecraft.gui.setScreen(new PerformanceScreen(this));
+		int tab = tabAt(mx, my);
+		if (tab >= 2) {
+			minecraft.gui.setScreen(tab == 2 ? new PerformanceScreen(this) : new WhatsNewScreen(this));
 			return true;
 		}
-		if (Render2D.hovered(mx, my, fieldX() + 195, windowY + PAD - 2, 72, 14)) {
-			minecraft.gui.setScreen(new WhatsNewScreen(this));
-			return true;
-		}
-		if (Render2D.hovered(mx, my, fieldX(), windowY + PAD - 2, 101, 14)) {
-			backups = mx >= fieldX() + 50;
-			scroll = 0;
+		if (tab >= 0) {
+			backups = tab == 1;
+			SCROLL.jump(0);
 			setStatus("");
 			return true;
 		}
-		int fieldW = W - 2 * PAD - 34 - 4;
-		if (!backups && Render2D.hovered(mx, my, fieldX(), fieldY(), fieldW, FIELD_H)) {
-			NAME.click(mx - (fieldX() + 4));
+		if (!backups && Render2D.hovered(mx, my, fieldX(), fieldY(), fieldW(), fieldH())) {
+			NAME.click(mx - fieldTextX());
 			draggingName = true;
 			return true;
 		}
-		if (!backups && Render2D.hovered(mx, my, saveX(), fieldY(), 34, FIELD_H)) {
+		if (!backups && Render2D.hovered(mx, my, saveX(), fieldY(), saveW(), fieldH())) {
 			saveTyped();
 			return true;
 		}
 		// bottom row
-		int bx = windowX + PAD;
-		int by = bottomY();
-		for (int i = 0; i < 3; i++) {
-			if (Render2D.hovered(mx, my, bx, by, buttonW(), FIELD_H)) {
-				switch (i) {
-					case 0 -> {
-						try {
-							Files.createDirectories(config().configsDir());
-						} catch (Exception ignored) {
-						}
-						Blaze3D.openPath(config().configsDir());
-					}
-					case 1 -> importFile();
-					case 2 -> exportFile();
-					default -> { }
+		switch (actionAt(mx, my)) {
+			case 0 -> {
+				try {
+					Files.createDirectories(config().configsDir());
+				} catch (Exception ignored) {
 				}
+				Blaze3D.openPath(config().configsDir());
 				return true;
 			}
-			bx += buttonW() + 4;
+			case 1 -> {
+				importFile();
+				return true;
+			}
+			case 2 -> {
+				exportFile();
+				return true;
+			}
+			default -> { }
 		}
 		// rows: Load / delete
 		int listTop = listTop();
-		int listBottom = windowY + windowH - PAD - FIELD_H - 6;
+		int listBottom = listBottom();
 		int rowY = listTop - scroll;
 		for (Path profile : List.copyOf(profiles)) {
 			boolean inView = my >= Math.max(rowY, listTop) && my < Math.min(rowY + ROW_H, listBottom);
-			if (inView && Render2D.hovered(mx, my, loadX(), rowY + 4, backups ? 50 : 30, FIELD_H)) {
+			if (inView && Render2D.hovered(mx, my, loadX(), rowY + MenuPanel.metric(0, 4), backups ? 50 : 30, MenuPanel.metric(ROW_H - 1, FIELD_H))) {
 				review(profile, false);
 				return true;
 			}
@@ -419,7 +471,7 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (draggingName) {
-			NAME.drag(event.x() - (fieldX() + 4));
+			NAME.drag(event.x() - fieldTextX());
 			return true;
 		}
 		return super.mouseDragged(event, dx, dy);
@@ -433,7 +485,8 @@ public class ConfigsScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll -= (int) (scrollY * 15);
+		SCROLL.move((int) (-scrollY * MenuPanel.metric(20, 15)),
+				Math.max(0, profiles.size() * ROW_H - (listBottom() - listTop())));
 		return true;
 	}
 

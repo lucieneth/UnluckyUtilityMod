@@ -36,7 +36,6 @@ public final class BrewQueuePopup {
 	private static final int WIDTH = 230;
 	private static final int HEIGHT = 210;
 	private static final int ROW = 18;
-	private static final int HEADER = 34;
 
 	private record Entry(String key, ItemStack icon, String name, String search) {
 	}
@@ -58,6 +57,11 @@ public final class BrewQueuePopup {
 	}
 
 	private BrewQueuePopup() {
+	}
+
+	/** Where the list starts, below the title and the control rows. */
+	private static int header() {
+		return MenuPanel.metric(27, 34);
 	}
 
 	public static boolean isOpen() {
@@ -117,39 +121,28 @@ public final class BrewQueuePopup {
 		int x = popX;
 		int y = popY;
 
-		Render2D.rect(g, x - 1, y - 1, WIDTH + 2, HEIGHT + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, WIDTH, HEIGHT, Theme.window);
-		g.outline(x, y, WIDTH, HEIGHT, Theme.border);
+		MenuPanel.popup(g, x, y, WIDTH, HEIGHT);
 		String title = target.getName() + "  (" + target.total() + " bottles)";
-		Render2D.textNoShadow(g, title, x + 6, y + 5, Theme.text);
+		PopupUi.title(g, x, y, WIDTH, title);
 
-		int searchWidth = WIDTH - 12 - 40;
-		Render2D.rect(g, x + 5, y + 15, searchWidth + 2, 15, Theme.borderDark);
-		Render2D.rect(g, x + 6, y + 16, searchWidth, 13, Theme.surface);
-		SEARCH.render(g, x + 9, y + 18, searchWidth - 6, true, "Search...");
+		PopupUi.search(g, SEARCH, x, y, WIDTH, PopupUi.CLEAR_RESERVED, "Search...");
+		PopupUi.clear(g, x, y, WIDTH, mouseX, mouseY);
 
-		int clearX = x + WIDTH - 42;
-		boolean clearHover = Render2D.hovered(mouseX, mouseY, clearX, y + 16, 36, 13);
-		Render2D.rect(g, clearX - 1, y + 15, 38, 15, Theme.borderDark);
-		Render2D.rect(g, clearX, y + 16, 36, 13, clearHover ? Theme.panel : Theme.surface);
-		Render2D.textNoShadow(g, "Clear", clearX + 7, y + 19, clearHover ? Theme.text : Theme.textDim);
-
-		int listTop = y + HEADER;
-		int listHeight = HEIGHT - HEADER - 4;
+		int listTop = y + header();
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		g.enableScissor(x, listTop, x + WIDTH, listTop + listHeight);
 		int rowY = listTop - scroll;
 		for (Entry entry : shown) {
 			if (rowY + ROW >= listTop && rowY <= listTop + listHeight) {
 				int count = target.countOf(entry.key());
-				boolean hover = Render2D.hovered(mouseX, mouseY, x + 2, rowY, WIDTH - 8, ROW);
-				if (hover) {
-					Render2D.rect(g, x + 2, rowY, WIDTH - 8, ROW, 0x18FFFFFF);
-				}
+				boolean hover = PopupUi.overRow(mouseX, mouseY, x, rowY, WIDTH, ROW);
+				PopupUi.row(g, x, rowY, WIDTH, ROW, count > 0, hover);
 				g.item(entry.icon(), x + 5, rowY + 1);
-				Render2D.textNoShadow(g, entry.name(), x + 25, rowY + 5, count > 0 ? Theme.text : Theme.textDim);
+				Render2D.textNoShadow(g, entry.name(), x + 25, rowY + 5, PopupUi.rowText(count > 0, hover));
 				if (count > 0) {
 					String amount = count + "x";
-					Render2D.textNoShadow(g, amount, x + WIDTH - 12 - Render2D.width(amount), rowY + 5, Theme.accent1);
+					Render2D.textNoShadow(g, amount, x + WIDTH - MenuPanel.metric(6, 12) - Render2D.width(amount), rowY + 5,
+							ClickGuiPalette.future() ? Theme.text : ClickGuiPalette.accent1());
 				}
 			}
 			rowY += ROW;
@@ -161,13 +154,7 @@ public final class BrewQueuePopup {
 		}
 		g.disableScissor();
 
-		int contentHeight = shown.size() * ROW;
-		if (contentHeight > listHeight) {
-			int barHeight = Math.max(listHeight * listHeight / contentHeight, 10);
-			int barY = listTop + (listHeight - barHeight) * scroll / (contentHeight - listHeight);
-			Render2D.rect(g, x + WIDTH - 4, listTop, 2, listHeight, Theme.surface);
-			Render2D.verticalGradient(g, x + WIDTH - 4, barY, 2, barHeight, Theme.accent1, Theme.accent2);
-		}
+		MenuPanel.scrollbar(g, x + WIDTH, listTop, listHeight, shown.size() * ROW, scroll, Theme.surface);
 	}
 
 	/** Consumes every click while open; clicking outside the panel closes it. */
@@ -181,8 +168,8 @@ public final class BrewQueuePopup {
 			close();
 			return true;
 		}
-		int listTop = y + HEADER;
-		int listHeight = HEIGHT - HEADER - 4;
+		int listTop = y + header();
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		// right-click only means anything on a row, so it's handled before the
 		// left-click-only guard below
 		if (mouseY >= listTop && mouseY < listTop + listHeight && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)) {
@@ -195,19 +182,18 @@ public final class BrewQueuePopup {
 		if (button != InputConstants.MOUSE_BUTTON_LEFT) {
 			return true;
 		}
-		if (mouseY < y + 15) { // drag by the title strip
+		if (mouseY < y + PopupUi.dragH()) { // drag by the title strip
 			draggingPopup = true;
 			dragOffX = (int) mouseX - x;
 			dragOffY = (int) mouseY - y;
 			return true;
 		}
-		int searchWidth = WIDTH - 12 - 40;
-		if (Render2D.hovered(mouseX, mouseY, x + 6, y + 16, searchWidth, 13)) {
-			SEARCH.click(mouseX - (x + 9));
+		if (PopupUi.overSearch(mouseX, mouseY, x, y, WIDTH, PopupUi.CLEAR_RESERVED)) {
+			SEARCH.click(mouseX - PopupUi.searchTextX(x));
 			draggingSearch = true;
 			return true;
 		}
-		if (Render2D.hovered(mouseX, mouseY, x + WIDTH - 42, y + 16, 36, 13)) {
+		if (PopupUi.overClear(mouseX, mouseY, x, y, WIDTH)) {
 			target.clear();
 			return true;
 		}
@@ -216,7 +202,7 @@ public final class BrewQueuePopup {
 
 	public static boolean mouseDragged(double mouseX, double mouseY, int guiWidth, int guiHeight) {
 		if (draggingSearch) {
-			SEARCH.drag(mouseX - (popX + 9));
+			SEARCH.drag(mouseX - PopupUi.searchTextX(popX));
 			return true;
 		}
 		if (!draggingPopup) {
@@ -236,9 +222,9 @@ public final class BrewQueuePopup {
 		if (target == null) {
 			return false;
 		}
-		int listHeight = HEIGHT - HEADER - 4;
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		int max = Math.max(shown.size() * ROW - listHeight, 0);
-		scroll = Math.clamp(scroll - (int) (scrollY * 18), 0, max);
+		scroll = Math.clamp(scroll - PopupUi.wheel(scrollY, 18), 0, max);
 		return true;
 	}
 

@@ -155,7 +155,27 @@ public class ChestManager extends Module {
 
 	/** The chest the player last right-clicked themselves, for Update on open. */
 	private BlockPos lastUsed;
+	private java.lang.ref.WeakReference<net.minecraft.client.multiplayer.ClientLevel> usedLevel;
+	private int usedAt;
+	private AbstractContainerMenu observed;
+	private int observedState = -1;
 	private List<Stored> lastSnapshot;
+
+	private boolean remembering() {
+		return UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.render.ContainerMemory.class).isEnabled();
+	}
+
+	/** While ChestManager is off, only observe the menus the player opened. */
+	public void passiveTick() {
+		if (isEnabled()) return;
+		ChestDatabase.sync();
+		ChestDatabase.tick();
+		if (mc().player != null && mc().level != null) watchManualOpen();
+		else {
+			observed = null;
+			lastUsed = null;
+		}
+	}
 
 	private Query search;
 	private List<Hit> hits = List.of();
@@ -458,18 +478,38 @@ public class ChestManager extends Module {
 	private void watchManualOpen() {
 		LocalPlayer player = mc().player;
 		AbstractContainerMenu menu = player.containerMenu;
-		if (!refresh.get() || lastUsed == null || menu == player.inventoryMenu || menu.getStateId() == 0
-				|| !(mc().gui.screen() instanceof AbstractContainerScreen<?>) || ticks % 5 != 0) {
+		boolean memory = remembering();
+		if (lastUsed == null || (!memory && !refresh.get())) return;
+		if (usedLevel.get() != mc().level) {
+			observed = null;
+			lastUsed = null;
+			return;
+		}
+		if (observed != null && observed != menu || observed == null && player.tickCount - usedAt > 40) {
+			lastUsed = null;
+			observed = null;
+			return;
+		}
+		if (menu == player.inventoryMenu || menu.getStateId() == 0
+				|| !(mc().gui.screen() instanceof AbstractContainerScreen<?>) || !memory && ticks % 5 != 0) {
 			if (menu == player.inventoryMenu) {
 				lastSnapshot = null;
 			}
 			return;
 		}
+		// Accepted client-side moves can leave the server menu revision unchanged.
+		// Check those on the normal refresh cadence too.
+		if (observed == menu && observedState == menu.getStateId() && memory && lastSnapshot != null
+				&& player.tickCount % 5 != 0) return;
+		observed = menu;
+		observedState = menu.getStateId();
 		Entry entry = ChestDatabase.at(lastUsed);
-		if (entry == null && !(autoMode && ChestDatabase.trackable(mc().level.getBlockState(lastUsed)))) {
+		var state = mc().level.getBlockState(lastUsed);
+		if (!ChestDatabase.trackable(state) && !(memory && state.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock)) return;
+		if (entry == null && !autoMode && !memory) {
 			return;
 		}
-		BlockPos pos = entry != null ? entry.pos() : lastUsed;
+		BlockPos pos = lastUsed;
 		List<Stored> items = new ArrayList<>();
 		int size = 0;
 		for (Slot slot : menu.slots) {
@@ -483,11 +523,15 @@ public class ChestManager extends Module {
 			size++;
 		}
 		BlockPos other = ChestDatabase.partner(mc().level, pos);
+		if (other != null && !ChestDatabase.canonical(pos, other).equals(pos)) {
+			pos = other;
+			other = lastUsed;
+		}
 		if (size != (other != null ? 54 : 27) || items.equals(lastSnapshot)) {
 			return;
 		}
 		lastSnapshot = items;
-		if (entry == null || !items.equals(entry.items()) || !java.util.Objects.equals(other, entry.other())) {
+		if (entry == null || memory || !items.equals(entry.items()) || !java.util.Objects.equals(other, entry.other())) {
 			save(pos, other, items, size);
 		}
 	}
@@ -501,11 +545,14 @@ public class ChestManager extends Module {
 	 *         opening it
 	 */
 	public boolean onUse(BlockHitResult hit) {
-		if (selfClick || !isEnabled() || mc().level == null) {
+		if (selfClick || !isEnabled() && !remembering() || mc().level == null) {
 			return false;
 		}
 		BlockPos pos = hit.getBlockPos().immutable();
 		lastUsed = pos;
+		usedLevel = new java.lang.ref.WeakReference<>(mc().level);
+		usedAt = mc().player.tickCount;
+		observed = null;
 		lastSnapshot = null;
 		if (!clickMode || !ChestDatabase.trackable(mc().level.getBlockState(pos))) {
 			return false;

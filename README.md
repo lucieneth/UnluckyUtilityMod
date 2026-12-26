@@ -4,7 +4,7 @@
 
 **A Fabric utility client that cares how it looks.**
 
-Two ClickGUI styles, a HUD you can drag anywhere, a full ESP suite, and 215 modules,<br>
+Two ClickGUI styles, a HUD you can drag anywhere, a full ESP suite, and 220 modules,<br>
 built for singleplayer and anarchy servers.
 
 [![Release](https://img.shields.io/github/v/release/lucieneth/UnluckyUtilityMod?style=for-the-badge&color=8b5cf6&label=download)](https://github.com/lucieneth/UnluckyUtilityMod/releases/latest)
@@ -83,9 +83,11 @@ schematic printing, highway building and a long list of small quality-of-life fi
   bar. Rotations are silent, so your body turns while your camera stays put.
 - **Builders that build.** Print Litematica schematics, pave highways, dig out a box between
   two corners, or catalogue every chest in your base with ChestManager and search it later.
-- **Seed Finder.** Type a seed in the ClickGUI and get its biome map for the Overworld, Nether and
-  End, then jump to the nearest biome you pick. It runs the game's own world generation, so it
-  matches normal vanilla worlds of this version. Datapacks, Large Biomes and Amplified aren't covered.
+- **Atlas.** Press **M** to open a full-screen map of explored terrain. The map uses Minecraft's
+  own paper, map colors and markers. It remembers your exploration per world and dimension.
+- **Seed Finder.** Explore a seed's biomes in all three dimensions. Click **Biomes** to switch to
+  structures, select a type and use **Nearest**. Gold dots are possible sites based on vanilla
+  placement and biome rules. Terrain can prevent generation. Custom world generation isn't covered.
 - **Capes for everyone.** Official capes come straight from Mojang. Community capes stream live
   from the [Capes repo](https://github.com/lucieneth/Capes), so new capes show up without an update.
 
@@ -228,7 +230,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>👁️ Render</b> (51 modules)</summary>
+<summary><b>👁️ Render</b> (55 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -236,6 +238,7 @@ Click a category to see everything in it. Every module is listed.
 | 2DESP | CS-style screen-space boxes with health and armor bars |
 | 3DSkinLayers | Voxel second skin layer instead of the flat one |
 | AntiInvis | Shows invisible entities as translucent |
+| Atlas | Compact terrain map with waypoints: left-click for a temporary one, right-click to name and save one |
 | AutoDrawDistance | Holds an FPS target by adjusting render distance |
 | BetterTab | A tab list that scales and tells you who is who |
 | BlockOutline | Restyles the selected-block outline. Placement ghost previews collisions, connected blocks, falling blocks and fluid spread |
@@ -243,6 +246,8 @@ Click a category to see everything in it. Every module is listed.
 | BreakIndicators | Shows block-break progress for you and other players |
 | CameraTweaks | Third-person distance, wall clipping and scroll to zoom |
 | Chams | Renders entities as solid, see-through silhouettes |
+| ChunkFade | Set how long terrain takes to fade in with the vanilla renderer |
+| ContainerMemory | Aim at a chest, barrel or shulker to see the last recorded contents |
 | ElytraPhysics | Cape-like sway physics for your elytra |
 | EntityOwner | Shows who owns that pet or projectile |
 | FocusFps | Caps FPS while the window is unfocused |
@@ -262,6 +267,7 @@ Click a category to see everything in it. Every module is listed.
 | LightOverlay | Marks ground where hostile mobs can spawn |
 | LogoutSpots | Marks where players were when they logged out |
 | NameTags | Rich name tags with gamemode, health, ping, distance and enchanted armor |
+| MiningInfo | Estimated break time, tool suitability and common drops beside the crosshair |
 | NBTTooltip | Shows raw item data and copies it from the tooltip |
 | NoFog | Removes distance, Nether and End fog |
 | NoHurtCam | Removes the camera tilt when you take damage |
@@ -280,7 +286,7 @@ Click a category to see everything in it. Every module is listed.
 | TunnelESP | Highlights dug tunnels |
 | ViewModel | Repositions your first-person hands |
 | VoidESP | Marks holes in the bedrock that lead to the void |
-| Waypoints | Beacon beams for saved places, and a marker where you died |
+| Waypoints | Beams and labels for saved places, and a marker where you died. Manage them with the pin button in the menu toolbar. Each server and world has its own list |
 | Weather | Overrides the client-side weather |
 | XRay | See only the blocks that matter, with presets and a block picker |
 | Zoom | Hold a key to zoom in smoothly |
@@ -332,7 +338,7 @@ Click a category to see everything in it. Every module is listed.
 </details>
 
 <details>
-<summary><b>🧰 Misc</b> (17 modules)</summary>
+<summary><b>🧰 Misc</b> (18 modules)</summary>
 <br>
 
 | Module | What it does |
@@ -344,6 +350,7 @@ Click a category to see everything in it. Every module is listed.
 | BibleBot | Sends a random Bible verse on a timer |
 | BookTools | Book editing and reading helpers |
 | ChatTag | Highlights your name in chat, with an optional ping |
+| ChatWaypoints | Click coordinates in chat to track them in the current dimension |
 | DiscordRPC | Shows Unlucky Client on your Discord profile |
 | GamemodeNotifier | Tells you when players switch gamemode |
 | Greentext | Prefixes your chat with `>` so the server shows it green |
@@ -397,7 +404,7 @@ Click a category to see everything in it. Every module is listed.
 | PopCounter | Totem pops per player |
 | PotionHUD | Active effects and their timers |
 | Printer | Printer status |
-| Radar | A minimap with nearby players |
+| Radar | A minimap sharing terrain and waypoints with Atlas, with edge arrows for distant targets |
 | SessionInfo | Kills, deaths and K/D |
 | Speedometer | Your speed, with a sparkline |
 | TargetHUD | Your target's model, health, gear and potions |
@@ -450,6 +457,7 @@ which lives on the `26.2` branch.
 | --- | --- |
 | `Right Shift` | Open the ClickGUI |
 | `Right Ctrl` | Open the HUD editor |
+| `M` | Open or close Atlas. Opening it extends recording to the full render distance |
 | `C` (hold) | Smooth zoom |
 | `;` | Open the console |
 
@@ -474,16 +482,38 @@ The arrow on a module title resets all its settings and its keybind, keeping the
 on/off state. **Ctrl+Z** undoes up to 64 setting edits while the ClickGUI stays open.
 A slider drag or a full module reset counts as one edit.
 
+**Radar and Atlas** share one map. Radar records nearby terrain from the moment you
+join a world, including when its widget is hidden. Enabling Atlas extends coverage
+to the full render distance. Disabling it keeps the local Radar area up to date.
+The compressed tiles live in `config/unlucky/atlas/` per world and dimension.
+Drag inside the map to pan, scroll to zoom at the cursor and press **Space** to
+center on yourself. The header also has Center, zoom and close buttons.
+
+Click a destination in **Atlas** or **Seed Finder**, or click coordinates with **ChatWaypoints**
+enabled. A single temporary pin shows direction and distance. It clears on arrival, disconnect,
+a right-click on it in Atlas, or from the Waypoints menu. Right-clicking in Seed Finder still copies coordinates.
+**Radar waypoints** shows that pin and visible Atlas waypoints as diamonds. A target
+beyond the minimap becomes an arrow on the edge, including when the map rotates.
+
+**ContainerMemory** shares ChestManager's local records. The preview shows the last observed
+item types and counts. Contents can change while the container is closed.
+
 **BlockOutline → Placement ghost** previews the held block. A red model indicates
 blocked placement. A fainter second model shows where a falling block should
 land. Nearby fences, walls, panes, stairs, double chests and redstone dust preview
 their updated shapes. Dust shows connections only, without circuit power changes.
 
-**Simulate fluids** predicts up to 512 cells and 64 waves. **Animated flow**
+**Simulate fluids** predicts up to 512 cells and 64 waves. Aim a block into a stream to
+preview the new flow. Amber outlines mark water that should recede. **Animated flow**
 plays the waves at **Fluid speed** (0.5–5×). **Fluid consequences** outlines
 blocks at risk in orange. Enable **Placement info** for a small readout near
 the crosshair with the predicted spread, horizontal distance and affected blocks.
 These previews use local terrain and vanilla rules. Server behavior can differ.
+
+**Theme → ClickGUI style** also styles Atlas, Friends, Configs, Console, the HUD editor
+and their menus. In Future, **Color** sets the accent, **Panel opacity** controls
+the glass and **Background dim** darkens the scene behind it. **Blur** applies
+inside Future panels and across the backdrop in Skeet.
 
 **Theme → GUI animation speed** controls the short transitions in Skeet, Future
 and HUD settings. **1×** uses the previous **0.5×** timing (160–180 ms).

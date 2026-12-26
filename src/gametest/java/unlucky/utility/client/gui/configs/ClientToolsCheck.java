@@ -69,7 +69,7 @@ public final class ClientToolsCheck {
 					mc.gui.screen().onClose();
 					require(config.toJson().equals(original), "Cancel comparison leaves all settings unchanged");
 					var screen = mc.gui.screen();
-					click(screen, screen.width / 2 + 80, panelY(screen) + 11);
+					click(screen, screen.width / 2 + 80, tabY(screen));
 					require(mc.gui.screen() instanceof WhatsNewScreen, "Release notes link");
 				});
 				context.waitTicks(3);
@@ -80,7 +80,7 @@ public final class ClientToolsCheck {
 				context.runOnClient(mc -> {
 					mc.gui.screen().onClose();
 					var screen = mc.gui.screen();
-					click(screen, screen.width / 2 + 5, panelY(screen) + 11);
+					click(screen, screen.width / 2 + 5, tabY(screen));
 					require(mc.gui.screen() instanceof PerformanceScreen && PerformanceMonitor.active(), "Live sampling");
 				});
 				context.waitTicks(10);
@@ -125,6 +125,11 @@ public final class ClientToolsCheck {
 	}
 
 	private static int panelY(Screen screen) { return (screen.height - Math.min(240, screen.height - 60)) / 2; }
+
+	/** The Configs tabs sit in the title bar in Skeet and under it in Future. */
+	private static int tabY(Screen screen) {
+		return panelY(screen) + (unlucky.utility.client.gui.clickgui.ClickGuiPalette.future() ? 18 : 11);
+	}
 
 	private static void click(Screen screen, int x, int y) {
 		var event = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));

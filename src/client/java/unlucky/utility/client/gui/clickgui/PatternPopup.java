@@ -18,7 +18,6 @@ import unlucky.utility.client.util.Render2D;
 public final class PatternPopup {
 	private static final int WIDTH = 330;
 	private static final int HEIGHT = 250;
-	private static final int HEADER = 34;
 	private static final int LAYERS_W = 54;
 	private static final int LAYER_H = 18;
 	private static final String[] LAYER_NAMES = {"Below", "Feet", "Head", "Top", "Above"};
@@ -32,6 +31,10 @@ public final class PatternPopup {
 	private static int dragOffY;
 
 	private PatternPopup() {
+	}
+
+	private static int header() {
+		return MenuPanel.metric(27, 34);
 	}
 
 	public static boolean isOpen() {
@@ -58,21 +61,23 @@ public final class PatternPopup {
 		int x = popX;
 		int y = popY;
 
-		Render2D.rect(g, x - 1, y - 1, WIDTH + 2, HEIGHT + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, WIDTH, HEIGHT, Theme.window);
-		g.outline(x, y, WIDTH, HEIGHT, Theme.border);
+		MenuPanel.popup(g, x, y, WIDTH, HEIGHT);
 		int count = target.get().size();
 		String title = target.getName() + "  (" + count + (count == 1 ? " block)" : " blocks)");
-		Render2D.textNoShadow(g, title, x + 6, y + 5, Theme.text);
+		PopupUi.title(g, x, y, WIDTH, title);
 
 		String matching = target.matchingPreset();
+		if (ClickGuiPalette.future()) {
+			renderFuture(g, mouseX, mouseY, x, y, matching);
+			return;
+		}
 		int buttonX = x + 5;
 		for (String preset : PatternSetting.PRESETS.keySet()) {
 			int w = Render2D.width(preset) + 10;
 			boolean hover = Render2D.hovered(mouseX, mouseY, buttonX, y + 16, w, 13);
 			boolean active = preset.equals(matching);
-			Render2D.rect(g, buttonX - 1, y + 15, w + 2, 15, active ? Theme.accent1 : Theme.borderDark);
-			Render2D.rect(g, buttonX, y + 16, w, 13, hover ? Theme.panel : Theme.surface);
+			Render2D.rect(g, buttonX - 1, y + 15, w + 2, 15, active ? ClickGuiPalette.accent1() : ClickGuiPalette.edge());
+			Render2D.rect(g, buttonX, y + 16, w, 13, ClickGuiPalette.popupButton(hover));
 			Render2D.textNoShadow(g, preset, buttonX + 5, y + 19, active || hover ? Theme.text : Theme.textDim);
 			buttonX += w + 4;
 		}
@@ -81,23 +86,51 @@ public final class PatternPopup {
 			int rowY = layerY(y, layer);
 			boolean hover = Render2D.hovered(mouseX, mouseY, x + 5, rowY, LAYERS_W, LAYER_H - 2);
 			boolean active = layer == SCENE.layer();
-			Render2D.rect(g, x + 4, rowY - 1, LAYERS_W + 2, LAYER_H, active ? Theme.accent1 : Theme.borderDark);
-			Render2D.rect(g, x + 5, rowY, LAYERS_W, LAYER_H - 2, hover ? Theme.panel : Theme.surface);
+			Render2D.rect(g, x + 4, rowY - 1, LAYERS_W + 2, LAYER_H, active ? ClickGuiPalette.accent1() : ClickGuiPalette.edge());
+			Render2D.rect(g, x + 5, rowY, LAYERS_W, LAYER_H - 2, ClickGuiPalette.popupButton(hover));
 			Render2D.textNoShadow(g, LAYER_NAMES[layer - PatternSetting.MIN_Y], x + 9, rowY + 4,
 					active || hover ? Theme.text : Theme.textDim);
 			int blocks = blocksOn(layer);
 			if (blocks > 0) {
 				String amount = String.valueOf(blocks);
-				Render2D.textNoShadow(g, amount, x + 5 + LAYERS_W - 4 - Render2D.width(amount), rowY + 4, Theme.accent1);
+				Render2D.textNoShadow(g, amount, x + 5 + LAYERS_W - 4 - Render2D.width(amount), rowY + 4, ClickGuiPalette.accent1());
 			}
 		}
 		Render2D.textNoShadow(g, "↑↓ layer", x + 9, layerY(y, PatternSetting.MIN_Y) + LAYER_H + 4, Theme.textDim);
 
-		SCENE.render(g, sceneX(x), y + HEADER, WIDTH - LAYERS_W - 14, HEIGHT - HEADER - 5, mouseX, mouseY, target);
+		SCENE.render(g, sceneX(x), y + header(), WIDTH - LAYERS_W - 14, HEIGHT - header() - 5, mouseX, mouseY, target);
+	}
+
+	/** Presets as a row of cells, layers as list rows, the scene filling what is left. */
+	private static void renderFuture(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, String matching) {
+		String[] presets = PatternSetting.PRESETS.keySet().toArray(String[]::new);
+		int active = -1;
+		for (int i = 0; i < presets.length; i++) {
+			if (presets[i].equals(matching)) active = i;
+		}
+		MenuPanel.cells(g, x, PopupUi.toolY(y), WIDTH, MenuPanel.ROW, presets, active, mouseX, mouseY);
+
+		int column = LAYERS_W + 2;
+		for (int layer = PatternSetting.MAX_Y; layer >= PatternSetting.MIN_Y; layer--) {
+			int rowY = layerY(y, layer);
+			boolean hover = Render2D.hovered(mouseX, mouseY, x + 1, rowY, LAYERS_W, LAYER_H);
+			boolean shown = layer == SCENE.layer();
+			MenuPanel.row(g, x, rowY, column, LAYER_H, shown, hover);
+			Render2D.textNoShadow(g, LAYER_NAMES[layer - PatternSetting.MIN_Y], x + 5, rowY + 5,
+					MenuPanel.rowText(shown, hover));
+			int blocks = blocksOn(layer);
+			if (blocks > 0) {
+				String amount = String.valueOf(blocks);
+				Render2D.textNoShadow(g, amount, x + LAYERS_W - 2 - Render2D.width(amount), rowY + 5, Theme.text);
+			}
+		}
+		Render2D.textNoShadow(g, "↑↓ layer", x + 5, layerY(y, PatternSetting.MIN_Y) + LAYER_H + 4, Theme.textDim);
+		Render2D.rect(g, x + LAYERS_W + 1, y + header(), 1, HEIGHT - header() - 1, ClickGuiPalette.edge());
+		SCENE.render(g, x + column, y + header(), WIDTH - column - 1, HEIGHT - header() - 1, mouseX, mouseY, target);
 	}
 
 	private static int layerY(int y, int layer) {
-		return y + HEADER + (PatternSetting.MAX_Y - layer) * LAYER_H;
+		return y + header() + (PatternSetting.MAX_Y - layer) * LAYER_H;
 	}
 
 	private static int sceneX(int x) {
@@ -131,10 +164,19 @@ public final class PatternPopup {
 		if (button != InputConstants.MOUSE_BUTTON_LEFT) {
 			return true;
 		}
-		if (mouseY < y + 15) { // drag by the title strip
+		if (mouseY < y + PopupUi.dragH()) { // drag by the title strip
 			draggingPopup = true;
 			dragOffX = (int) mouseX - x;
 			dragOffY = (int) mouseY - y;
+			return true;
+		}
+		if (ClickGuiPalette.future()) {
+			String[] presets = PatternSetting.PRESETS.keySet().toArray(String[]::new);
+			int pressed = MenuPanel.cellAt(mouseX, mouseY, x, PopupUi.toolY(y), WIDTH, MenuPanel.ROW, presets.length);
+			if (pressed >= 0) target.preset(presets[pressed]);
+			for (int layer = PatternSetting.MIN_Y; layer <= PatternSetting.MAX_Y; layer++) {
+				if (Render2D.hovered(mouseX, mouseY, x + 1, layerY(y, layer), LAYERS_W, LAYER_H)) SCENE.layer(layer);
+			}
 			return true;
 		}
 		int buttonX = x + 5;

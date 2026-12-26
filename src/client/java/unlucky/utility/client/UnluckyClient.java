@@ -82,7 +82,10 @@ public final class UnluckyClient {
 		// Before the modules, not after: every consumer of this tick's health changes has to
 		// read the same list, whatever order they happen to be registered in.
 		unlucky.utility.client.util.HealthChangeTracker.onTickStart();
+		var atlas = modules.get(unlucky.utility.client.module.modules.render.Atlas.class);
+		if (!atlas.isEnabled()) atlas.tickRadar();
 		modules.tick();
+		unlucky.utility.client.util.waypoints.NavigationPin.tick();
 		if (PerformanceMonitor.active()) PerformanceMonitor.update();
 		session.onTick();
 		unlucky.utility.client.util.InterpolationProbe.onTick();
@@ -118,6 +121,8 @@ public final class UnluckyClient {
 		// ESP overlays draw beneath the HUD widgets
 		if (mc.level != null) {
 			long start = PerfDebug.ENABLED || measuring ? PerfDebug.begin() : 0L;
+			modules.get(unlucky.utility.client.module.modules.render.Waypoints.class).renderOverlay(graphics);
+			if (PerfDebug.ENABLED || measuring) start = overlayTime("Waypoints", start);
 			modules.get(unlucky.utility.client.module.modules.render.Tracers.class)
 					.renderOverlay(graphics, partialTick);
 			if (PerfDebug.ENABLED || measuring) start = overlayTime("Tracers", start);
@@ -140,7 +145,13 @@ public final class UnluckyClient {
 			modules.get(unlucky.utility.client.module.modules.render.EntityOwner.class)
 					.renderOverlay(graphics, partialTick);
 			if (PerfDebug.ENABLED || measuring) start = overlayTime("EntityOwner", start);
-			unlucky.utility.client.util.PlacementGhost.renderInfo(graphics);
+			if (mc.gui.screen() == null && !mc.gui.hud.isHidden()) {
+				unlucky.utility.client.util.waypoints.NavigationPin.render(graphics);
+				if (!modules.get(unlucky.utility.client.module.modules.render.ContainerMemory.class).render(graphics)
+						&& !unlucky.utility.client.util.PlacementGhost.renderInfo(graphics)) {
+					modules.get(unlucky.utility.client.module.modules.render.MiningInfo.class).render(graphics);
+				}
+			}
 			if (measuring) PerformanceMonitor.render("BlockOutline", System.nanoTime() - start);
 		}
 		// The HUD editor renders the widgets itself so they stay interactive.
@@ -192,6 +203,11 @@ public final class UnluckyClient {
 		}
 		if (key == consoleKey || typesSemicolon(key)) {
 			mc.gui.setScreen(new unlucky.utility.client.gui.console.ConsoleScreen());
+			return true;
+		}
+		var atlas = modules.get(unlucky.utility.client.module.modules.render.Atlas.class);
+		if (key == atlas.getKeyBind() && mc.player != null && mc.level != null) {
+			atlas.onKeyBind();
 			return true;
 		}
 		modules.onKeyPress(key);

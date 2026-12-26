@@ -11,7 +11,6 @@ import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.multiplayer.CacheSlot;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -42,6 +41,36 @@ final class FluidGhost {
 	private record Face(BlockPos pos, BakedQuad quad, int rgb, int light) {}
 
 	private Target target;
+	private List<AABB> draining = List.of();
+
+	static List<String> obstruct(Minecraft mc, BlockOutline module, PoseStack stack, SubmitNodeCollector collector,
+			BlockPos pos, BlockState state, int alpha) {
+		if (!module.simulateFluids.get() || !state.getFluidState().isEmpty()) return List.of();
+		boolean wet = mc.level.getFluidState(pos).is(Fluids.WATER);
+		if (!wet) {
+			for (var dir : net.minecraft.core.Direction.values()) {
+				if (dir != net.minecraft.core.Direction.DOWN && mc.level.getFluidState(pos.relative(dir)).is(Fluids.WATER)) {
+					wet = true;
+					break;
+				}
+			}
+		}
+		if (!wet) return List.of();
+		var ghost = CACHE.compute(mc.level);
+		ghost.update(mc, new Target(pos, Fluids.WATER, state), module);
+		ghost.draw(mc, stack, collector, alpha);
+		for (AABB area : ghost.draining) GhostFeedback.outline(stack, collector, area, GhostFeedback.BREAKS);
+		if (module.fluidConsequences.get()) {
+			for (AABB area : ghost.atRisk) GhostFeedback.outline(stack, collector, area, GhostFeedback.BLOCKED);
+		}
+		return ghost.info;
+	}
+
+	private FluidSimulation create(ClientLevel level) {
+		return target.state.getFluidState().isEmpty()
+				? FluidSimulation.obstruct(level, target.pos, target.state)
+				: new FluidSimulation(level, target.fluid, target.pos, target.state, spread);
+	}
 	private boolean spread;
 	private boolean animated;
 	private boolean predicting;
@@ -113,7 +142,7 @@ final class FluidGhost {
 		boolean simulate = module.simulateFluids.get();
 		boolean animate = simulate && module.animatedFlow.get();
 		float rate = module.fluidSpeed.getFloat();
-		boolean predict = animate && (module.fluidConsequences.get() || module.placementInfo.get());
+		boolean predict = animate && (next.state.getFluidState().isEmpty() || module.fluidConsequences.get() || module.placementInfo.get());
 		ClientLevel level = mc.level;
 		long tick = level.getGameTime();
 		var models = mc.getModelManager().getFluidStateModelSet();
@@ -128,13 +157,13 @@ final class FluidGhost {
 			predicting = predict;
 			speed = rate;
 			started = tick;
-			simulation = new FluidSimulation(level, target.fluid, target.pos, target.state, spread);
+			simulation = create(level);
 			renderer = new FluidRenderer(models);
 			// The optional warning and totals cover the complete flow from the first
 			// frame. Keep that prediction separate from the visible moving front.
 			forecast = simulation;
 			if (predict) {
-				forecast = new FluidSimulation(level, target.fluid, target.pos, target.state, true);
+				forecast = create(level);
 				forecast.advance(FluidSimulation.MAX_STEPS);
 			}
 		}
@@ -160,8 +189,16 @@ final class FluidGhost {
 		atRisk = boxes;
 		List<String> rows = new ArrayList<>();
 		if (spread) {
-			rows.add("Spread  " + totals.cells() + (totals.limited() ? "+" : ""));
-			rows.add("Max distance  " + totals.distance());
+			if (target.state.getFluidState().isEmpty()) {
+				draining = forecast.changes().keySet().stream().filter(forecast::draining)
+						.map(p -> new AABB(p).contract(0, 0.92, 0)).toList();
+				if (!draining.isEmpty()) rows.add("Water recedes  " + draining.size());
+				if (totals.cells() > 0) rows.add("Flow changes  " + totals.cells());
+				if (totals.limited()) rows.add("Partial prediction");
+			} else {
+				rows.add("Spread  " + totals.cells() + (totals.limited() ? "+" : ""));
+				rows.add("Max distance  " + totals.distance());
+			}
 			if (!boxes.isEmpty()) {
 				Block first = level.getBlockState(totals.displaced().getFirst()).getBlock();
 				boolean same = totals.displaced().stream().allMatch(pos -> level.getBlockState(pos).is(first));
@@ -180,7 +217,7 @@ final class FluidGhost {
 	private List<Face> bake() {
 		List<Face> result = new ArrayList<>();
 		simulation.changes().forEach((pos, state) -> {
-			if (!state.getFluidState().isEmpty()) {
+			if (simulation.changed(pos) && !state.getFluidState().isEmpty()) {
 				// FluidRenderer supplies section offsets separately. The quad itself is block-local.
 				renderer.tesselate(simulation, pos, (layer, x, y, z, quad, tint, shade, light) -> {
 					// Vanilla emits a reversed copy for looking out from underwater. On a
@@ -200,15 +237,15 @@ final class FluidGhost {
 
 	private void draw(Minecraft mc, PoseStack stack, SubmitNodeCollector collector, int alpha) {
 		simulation.changes().forEach((pos, state) -> {
-			if (state.getFluidState().isEmpty()) {
+			if (simulation.changed(pos) && !state.isAir() && state.getFluidState().isEmpty()) {
 				PlacementGhost.draw(mc, stack, collector, state, pos, alpha);
 			}
 		});
 		if (!faces.isEmpty()) {
 			Vec3 camera = mc.gameRenderer.mainCamera().position();
-			List<Face> frame = faces;
-			collector.submitCustomGeometry(stack, Sheets.translucentBlockItemSheet(),
-					(pose, consumer) -> write(pose, consumer, frame, camera, alpha));
+			PlacementGhost.submitQuads(mc, stack, collector, faces,
+					face -> PlacementGhost.clear(mc, face.pos, Vec3.atLowerCornerOf(face.pos), face.quad),
+					(pose, consumer, list) -> write(pose, consumer, list, camera, alpha));
 		}
 	}
 

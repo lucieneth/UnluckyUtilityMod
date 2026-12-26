@@ -73,6 +73,7 @@ public class ScreenSmokeTest implements FabricClientGameTest {
 			sweep(context, "in world");
 			renderEveryWidget(context);
 			chatCommandUi(context);
+			unlucky.utility.client.gui.waypoints.WaypointsCheck.run(context);
 		}
 		SeedFinderCheck.run(context);
 
@@ -166,6 +167,7 @@ public class ScreenSmokeTest implements FabricClientGameTest {
 		show(context, phase, "Configs", ConfigsScreen::new);
 		show(context, phase, "Console", ConsoleScreen::new);
 		show(context, phase, "Friends", FriendsScreen::new);
+		show(context, phase, "Waypoints", unlucky.utility.client.gui.waypoints.WaypointsScreen::new);
 		show(context, phase, "Alts", () -> new AltsScreen(null));
 		show(context, phase, "Skins", () -> new SkinsScreen(null));
 

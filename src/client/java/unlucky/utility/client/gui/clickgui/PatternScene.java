@@ -136,8 +136,8 @@ final class PatternScene {
 			if (hovered.placed()) {
 				outline(cube, 0xFFFF6060, 1.5f);
 			} else {
-				fill(cube, ColorUtil.withAlpha(Theme.accent1, 70));
-				outline(cube, ColorUtil.withAlpha(Theme.accent1, 230), 1.2f);
+				fill(cube, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 70));
+				outline(cube, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 230), 1.2f);
 			}
 		}
 
@@ -244,7 +244,7 @@ final class PatternScene {
 				screenX(cx + inset, cz + 1 - inset), screenY(cx + inset, fy, cz + 1 - inset)};
 		double cell = cellDepth(cx, layer, cz) - 0.5 * ey;
 		boolean ring = Math.abs(cx) <= 1 && Math.abs(cz) <= 1;
-		int color = !allowed ? 0x00000000 : ColorUtil.withAlpha(ring ? Theme.accent1 : Theme.textDim, ring ? 60 : 36);
+		int color = !allowed ? 0x00000000 : ColorUtil.withAlpha(ring ? ClickGuiPalette.accent1() : Theme.textDim, ring ? 60 : 36);
 		if (allowed) {
 			prims.add(new Prim(xy, null, false, color, cell, -1));
 			List<float[]> square = new ArrayList<>(4);
@@ -255,7 +255,7 @@ final class PatternScene {
 				float[] a = square.get(i), b = square.get((i + 1) % 4);
 				float[] line = strip(a[0], a[1], b[0], b[1], 1.0f);
 				if (line != null) {
-					prims.add(new Prim(line, null, false, ColorUtil.withAlpha(ring ? Theme.accent1 : Theme.textDim, 110),
+					prims.add(new Prim(line, null, false, ColorUtil.withAlpha(ring ? ClickGuiPalette.accent1() : Theme.textDim, 110),
 							cell, -0.5));
 				}
 			}

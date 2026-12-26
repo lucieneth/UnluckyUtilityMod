@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.clickgui;
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,7 +25,6 @@ import unlucky.utility.client.settings.BlockListSetting;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.BlockGroups;
-import unlucky.utility.client.util.ColorUtil;
 import unlucky.utility.client.util.ItemUtil;
 import unlucky.utility.client.util.Render2D;
 
@@ -48,7 +48,6 @@ public final class BlockPickerPopup {
 	private static final int WIDTH = 230;
 	private static final int HEIGHT = 220;
 	private static final int ROW = 18;
-	private static final int HEADER = 50;
 
 	/**
 	 * Filters over the one catalog; ALL is the registry.
@@ -107,6 +106,11 @@ public final class BlockPickerPopup {
 	}
 
 	private BlockPickerPopup() {
+	}
+
+	/** Where the list starts, below the title and the control rows. */
+	private static int header() {
+		return MenuPanel.metric(41, 50);
 	}
 
 	public static boolean isOpen() {
@@ -294,40 +298,27 @@ public final class BlockPickerPopup {
 		int x = popX;
 		int y = popY;
 
-		Render2D.rect(g, x - 1, y - 1, WIDTH + 2, HEIGHT + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, WIDTH, HEIGHT, Theme.window);
-		g.outline(x, y, WIDTH, HEIGHT, Theme.border);
+		MenuPanel.popup(g, x, y, WIDTH, HEIGHT);
 		String title = target.getName() + "  (" + target.get().size() + ")";
-		Render2D.textNoShadow(g, title, x + 6, y + 5, Theme.text);
+		PopupUi.title(g, x, y, WIDTH, title);
 
 		// title-row actions: add everything currently listed, or empty the selection
-		drawButton(g, mouseX, mouseY, x + WIDTH - 84, y + 3, 44, "Add all");
-		drawButton(g, mouseX, mouseY, x + WIDTH - 38, y + 3, 32, "Clear");
+		PopupUi.button(g, addX(), actionY(), ADD_W, "Add all", overAction(mouseX, mouseY, addX(), ADD_W));
+		PopupUi.button(g, clearX(), actionY(), CLEAR_W, "Clear", overAction(mouseX, mouseY, clearX(), CLEAR_W));
 
 		// search
-		int searchWidth = WIDTH - 12;
-		Render2D.rect(g, x + 5, y + 15, searchWidth + 2, 15, Theme.borderDark);
-		Render2D.rect(g, x + 6, y + 16, searchWidth, 13, Theme.surface);
-		SEARCH.render(g, x + 9, y + 18, searchWidth - 6, true, "Search all blocks...");
+		PopupUi.search(g, SEARCH, x, y, WIDTH, reserved(), "Search all blocks...");
 
 		// category tabs
-		int tw = tabWidth();
-		for (int i = 0; i < Tab.values().length; i++) {
-			Tab entry = Tab.values()[i];
-			int bx = x + 6 + i * (tw + 3);
-			boolean active = entry == tab;
-			boolean hover = Render2D.hovered(mouseX, mouseY, bx, y + 33, tw, 13);
-			Render2D.rect(g, bx, y + 33, tw, 13, active ? Theme.panel : Theme.surface);
-			if (active) {
-				Render2D.rect(g, bx, y + 45, tw, 1, Theme.accent1);
-			}
-			Render2D.textNoShadow(g, entry.label, bx + (tw - Render2D.width(entry.label)) / 2, y + 36,
-					active ? Theme.text : hover ? Theme.text : Theme.textDim);
+		if (ClickGuiPalette.future()) {
+			MenuPanel.cells(g, x, y + 27, WIDTH, MenuPanel.ROW, TAB_LABELS, tab.ordinal(), mouseX, mouseY);
+		} else {
+			renderTabs(g, mouseX, mouseY, x, y);
 		}
 
 		// block list
-		int listTop = y + HEADER;
-		int listHeight = HEIGHT - HEADER - 4;
+		int listTop = y + header();
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		if (tab == Tab.TAGS) {
 			renderTags(g, mouseX, mouseY, x, listTop, listHeight);
 			return;
@@ -338,19 +329,14 @@ public final class BlockPickerPopup {
 		for (Entry entry : shown) {
 			if (rowY + ROW >= listTop && rowY <= listTop + listHeight) {
 				boolean selected = target.get().contains(entry.id());
-				boolean hover = Render2D.hovered(mouseX, mouseY, x + 2, rowY, WIDTH - 8, ROW);
-				if (hover) {
-					Render2D.rect(g, x + 2, rowY, WIDTH - 8, ROW, 0x18FFFFFF);
-				}
+				boolean hover = PopupUi.overRow(mouseX, mouseY, x, rowY, WIDTH, ROW);
+				PopupUi.row(g, x, rowY, WIDTH, ROW, selected, hover);
 				g.item(entry.icon(), x + 5, rowY + 1);
 				// clipped, not wrapped: a long name (modded blocks are not bounded by
 				// vanilla's) must never render under the checkbox
 				Render2D.textNoShadow(g, Render2D.font().plainSubstrByWidth(entry.name(), labelWidth),
-						x + 25, rowY + 5, selected ? Theme.text : Theme.textDim);
-				int boxX = x + WIDTH - 18;
-				Render2D.rect(g, boxX - 1, rowY + 3, 11, 11, Theme.borderDark);
-				Render2D.rect(g, boxX, rowY + 4, 9, 9,
-						selected ? Theme.accent1 : ColorUtil.withAlpha(Theme.textDim, 70));
+						x + 25, rowY + 5, PopupUi.rowText(selected, hover));
+				PopupUi.check(g, x, rowY + 4, WIDTH, selected);
 			}
 			rowY += ROW;
 		}
@@ -365,13 +351,22 @@ public final class BlockPickerPopup {
 		}
 		g.disableScissor();
 
-		// scrollbar
-		int contentHeight = shown.size() * ROW;
-		if (contentHeight > listHeight) {
-			int barHeight = Math.max(listHeight * listHeight / contentHeight, 10);
-			int barY = listTop + (listHeight - barHeight) * scroll / (contentHeight - listHeight);
-			Render2D.rect(g, x + WIDTH - 4, listTop, 2, listHeight, Theme.surface);
-			Render2D.verticalGradient(g, x + WIDTH - 4, barY, 2, barHeight, Theme.accent1, Theme.accent2);
+		MenuPanel.scrollbar(g, x + WIDTH, listTop, listHeight, shown.size() * ROW, scroll, Theme.surface);
+	}
+
+	private static void renderTabs(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y) {
+		int tw = tabWidth();
+		for (int i = 0; i < Tab.values().length; i++) {
+			Tab entry = Tab.values()[i];
+			int bx = x + 6 + i * (tw + 3);
+			boolean active = entry == tab;
+			boolean hover = Render2D.hovered(mouseX, mouseY, bx, y + 33, tw, 13);
+			Render2D.rect(g, bx, y + 33, tw, 13, ClickGuiPalette.popupButton(active));
+			if (active) {
+				Render2D.rect(g, bx, y + 45, tw, 1, ClickGuiPalette.accent1());
+			}
+			Render2D.textNoShadow(g, entry.label, bx + (tw - Render2D.width(entry.label)) / 2, y + 36,
+					active ? Theme.text : hover ? Theme.text : Theme.textDim);
 		}
 	}
 
@@ -390,19 +385,15 @@ public final class BlockPickerPopup {
 		for (TagEntry entry : shownTags) {
 			if (rowY + ROW >= listTop && rowY <= listTop + listHeight) {
 				boolean selected = fullySelected(entry);
-				if (Render2D.hovered(mouseX, mouseY, x + 2, rowY, WIDTH - 8, ROW)) {
-					Render2D.rect(g, x + 2, rowY, WIDTH - 8, ROW, 0x18FFFFFF);
-				}
+				boolean hover = PopupUi.overRow(mouseX, mouseY, x, rowY, WIDTH, ROW);
+				PopupUi.row(g, x, rowY, WIDTH, ROW, selected, hover);
 				String count = String.valueOf(entry.ids().size());
 				int countWidth = Render2D.width(count);
 				Render2D.textNoShadow(g,
 						Render2D.font().plainSubstrByWidth(entry.label(), WIDTH - 34 - countWidth),
-						x + 6, rowY + 5, selected ? Theme.text : Theme.textDim);
-				Render2D.textNoShadow(g, count, x + WIDTH - 24 - countWidth, rowY + 5, Theme.textDim);
-				int boxX = x + WIDTH - 18;
-				Render2D.rect(g, boxX - 1, rowY + 3, 11, 11, Theme.borderDark);
-				Render2D.rect(g, boxX, rowY + 4, 9, 9,
-						selected ? Theme.accent1 : ColorUtil.withAlpha(Theme.textDim, 70));
+						x + 6, rowY + 5, PopupUi.rowText(selected, hover));
+				Render2D.textNoShadow(g, count, x + WIDTH - MenuPanel.metric(6, 24) - countWidth, rowY + 5, Theme.textDim);
+				PopupUi.check(g, x, rowY + 4, WIDTH, selected);
 			}
 			rowY += ROW;
 		}
@@ -413,13 +404,7 @@ public final class BlockPickerPopup {
 		}
 		g.disableScissor();
 
-		int contentHeight = shownTags.size() * ROW;
-		if (contentHeight > listHeight) {
-			int barHeight = Math.max(listHeight * listHeight / contentHeight, 10);
-			int barY = listTop + (listHeight - barHeight) * scroll / (contentHeight - listHeight);
-			Render2D.rect(g, x + WIDTH - 4, listTop, 2, listHeight, Theme.surface);
-			Render2D.verticalGradient(g, x + WIDTH - 4, barY, 2, barHeight, Theme.accent1, Theme.accent2);
-		}
+		MenuPanel.scrollbar(g, x + WIDTH, listTop, listHeight, shownTags.size() * ROW, scroll, Theme.surface);
 	}
 
 	/** Centred, vertically balanced lines for a list that has nothing in it. */
@@ -432,13 +417,42 @@ public final class BlockPickerPopup {
 		}
 	}
 
-	private static void drawButton(GuiGraphicsExtractor g, int mouseX, int mouseY,
-			int bx, int by, int bw, String label) {
-		boolean hover = Render2D.hovered(mouseX, mouseY, bx, by, bw, 13);
-		Render2D.rect(g, bx - 1, by - 1, bw + 2, 15, Theme.borderDark);
-		Render2D.rect(g, bx, by, bw, 13, hover ? Theme.panel : Theme.surface);
-		Render2D.textNoShadow(g, label, bx + (bw - Render2D.width(label)) / 2, by + 3,
-				hover ? Theme.text : Theme.textDim);
+	// Add all / Clear: in the title row, or at the end of the search row under Future,
+	// whose title bar is too thin to hold them.
+	private static final int ADD_W = 44;
+	private static final int CLEAR_W = 32;
+
+	private static int actionY() {
+		return ClickGuiPalette.future() ? PopupUi.toolY(popY) : popY + 3;
+	}
+
+	private static int addX() {
+		return popX + WIDTH - MenuPanel.metric(78, 84);
+	}
+
+	private static int clearX() {
+		return popX + WIDTH - MenuPanel.metric(33, 38);
+	}
+
+	private static int reserved() {
+		return MenuPanel.metric(78, 0);
+	}
+
+	private static boolean overAction(double mouseX, double mouseY, int bx, int bw) {
+		return Render2D.hovered(mouseX, mouseY, bx, actionY(), bw, 13);
+	}
+
+	private static final String[] TAB_LABELS = Arrays.stream(Tab.values()).map(entry -> entry.label).toArray(String[]::new);
+
+	private static int tabAt(double mouseX, double mouseY) {
+		if (ClickGuiPalette.future()) {
+			return MenuPanel.cellAt(mouseX, mouseY, popX, popY + 27, WIDTH, MenuPanel.ROW, TAB_LABELS.length);
+		}
+		int tw = tabWidth();
+		for (int i = 0; i < TAB_LABELS.length; i++) {
+			if (Render2D.hovered(mouseX, mouseY, popX + 6 + i * (tw + 3), popY + 33, tw, 13)) return i;
+		}
+		return -1;
 	}
 
 	/** Consumes every click while open; clicking outside the panel closes it. */
@@ -457,7 +471,7 @@ public final class BlockPickerPopup {
 		}
 
 		// title-row buttons come before the drag strip they sit in
-		if (Render2D.hovered(mouseX, mouseY, x + WIDTH - 84, y + 3, 44, 13)) {
+		if (overAction(mouseX, mouseY, addX(), ADD_W)) {
 			// "everything currently listed" means every tag's members on the Tags tab, which
 			// is the same promise the other tabs make
 			for (TagEntry entry : shownTags) {
@@ -471,36 +485,33 @@ public final class BlockPickerPopup {
 			XRay.refresh();
 			return true;
 		}
-		if (Render2D.hovered(mouseX, mouseY, x + WIDTH - 38, y + 3, 32, 13)) {
+		if (overAction(mouseX, mouseY, clearX(), CLEAR_W)) {
 			target.setAll(Set.of());
 			XRay.refresh();
 			return true;
 		}
-		if (mouseY < y + 15) {
+		if (mouseY < y + PopupUi.dragH()) {
 			draggingPopup = true;
 			dragOffX = (int) mouseX - x;
 			dragOffY = (int) mouseY - y;
 			return true;
 		}
 
-		int searchWidth = WIDTH - 12;
-		if (Render2D.hovered(mouseX, mouseY, x + 6, y + 16, searchWidth, 13)) {
-			SEARCH.click(mouseX - (x + 9));
+		if (PopupUi.overSearch(mouseX, mouseY, x, y, WIDTH, reserved())) {
+			SEARCH.click(mouseX - PopupUi.searchTextX(x));
 			draggingSearch = true;
 			return true;
 		}
 
-		int tw = tabWidth();
-		for (int i = 0; i < Tab.values().length; i++) {
-			if (Render2D.hovered(mouseX, mouseY, x + 6 + i * (tw + 3), y + 33, tw, 13)) {
-				tab = Tab.values()[i];
-				refilter();
-				return true;
-			}
+		int pressed = tabAt(mouseX, mouseY);
+		if (pressed >= 0) {
+			tab = Tab.values()[pressed];
+			refilter();
+			return true;
 		}
 
-		int listTop = y + HEADER;
-		int listHeight = HEIGHT - HEADER - 4;
+		int listTop = y + header();
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		if (mouseY >= listTop && mouseY < listTop + listHeight) {
 			int index = ((int) mouseY - listTop + scroll) / ROW;
 			if (tab == Tab.TAGS) {
@@ -517,7 +528,7 @@ public final class BlockPickerPopup {
 
 	public static boolean mouseDragged(double mouseX, double mouseY, int guiWidth, int guiHeight) {
 		if (draggingSearch) {
-			SEARCH.drag(mouseX - (popX + 9));
+			SEARCH.drag(mouseX - PopupUi.searchTextX(popX));
 			return true;
 		}
 		if (!draggingPopup) {
@@ -537,10 +548,10 @@ public final class BlockPickerPopup {
 		if (target == null) {
 			return false;
 		}
-		int listHeight = HEIGHT - HEADER - 4;
+		int listHeight = PopupUi.listHeight(HEIGHT, header());
 		int rows = tab == Tab.TAGS ? shownTags.size() : shown.size();
 		int max = Math.max(rows * ROW - listHeight, 0);
-		scroll = Math.clamp(scroll - (int) (scrollY * 18), 0, max);
+		scroll = Math.clamp(scroll - PopupUi.wheel(scrollY, 18), 0, max);
 		return true;
 	}
 

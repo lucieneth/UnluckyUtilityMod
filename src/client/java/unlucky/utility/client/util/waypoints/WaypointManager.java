@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import unlucky.utility.client.UnluckyClientMod;
+import unlucky.utility.client.util.WorldRecordStore;
 
 /**
  * Saved waypoints, persisted to {@code config/unlucky/waypoints.json} next to
@@ -24,6 +25,8 @@ import unlucky.utility.client.UnluckyClientMod;
  * conversion so an overworld waypoint shows up at the right place while you're
  * navigating the nether (and vice versa) — which is the entire point of having
  * waypoints on an anarchy server.
+ *
+ * <p>Every server and save has its own waypoints, all kept in the one file.
  */
 public final class WaypointManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -46,9 +49,11 @@ public final class WaypointManager {
 		int y;
 		int z;
 		String dimension;
+		String world;
 		int color;
 		boolean visible = true;
 		boolean death;
+		boolean ground;
 		String nearAction;
 		int nearDistance;
 		int maxVisible;
@@ -71,12 +76,15 @@ public final class WaypointManager {
 			for (Entry e : entries) {
 				Waypoint waypoint = new Waypoint(UUID.fromString(e.id), e.createdAt, e.name,
 						new BlockPos(e.x, e.y, e.z), e.dimension, e.color);
+				waypoint.world = e.world;
 				waypoint.visible = e.visible;
 				waypoint.death = e.death;
+				waypoint.ground = e.ground;
 				waypoint.nearAction = e.nearAction == null
 						? Waypoint.NearAction.KEEP : Waypoint.NearAction.valueOf(e.nearAction);
 				waypoint.nearDistance = Math.max(e.nearDistance, 1);
-				waypoint.maxVisible = e.maxVisible <= 0 ? 5000 : e.maxVisible;
+				// 5000 was the old default, written to every entry without a way to change it.
+				waypoint.maxVisible = e.maxVisible == 5000 ? 0 : Math.max(e.maxVisible, 0);
 				WAYPOINTS.add(waypoint);
 			}
 		} catch (Exception e) {
@@ -95,9 +103,11 @@ public final class WaypointManager {
 			e.y = w.pos.getY();
 			e.z = w.pos.getZ();
 			e.dimension = w.dimension;
+			e.world = w.world;
 			e.color = w.color;
 			e.visible = w.visible;
 			e.death = w.death;
+			e.ground = w.ground;
 			e.nearAction = w.nearAction.name();
 			e.nearDistance = w.nearDistance;
 			e.maxVisible = w.maxVisible;
@@ -112,9 +122,43 @@ public final class WaypointManager {
 		}
 	}
 
+	/** This world's waypoints plus the ones with no world recorded; everything while in no world. */
 	public static List<Waypoint> all() {
 		ensureLoaded();
-		return WAYPOINTS;
+		String world = currentWorld();
+		List<Waypoint> here = new ArrayList<>();
+		for (Waypoint w : WAYPOINTS) {
+			if (world == null || w.world == null || w.world.equals(world)) {
+				here.add(w);
+			}
+		}
+		return here;
+	}
+
+	/** Puts waypoints made on the map onto the ground as soon as their chunk is there. */
+	public static void settle() {
+		var level = Minecraft.getInstance().level;
+		String dimension = currentDimension();
+		boolean changed = false;
+		for (Waypoint w : all()) {
+			if (w.ground && w.dimension.equals(dimension) && !level.dimensionType().hasCeiling() && level.isLoaded(w.pos)) {
+				w.pos = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w.pos);
+				w.ground = false;
+				changed = true;
+			}
+		}
+		if (changed) {
+			save();
+		}
+	}
+
+	/** Which server or save you're in, or null with no world. */
+	public static String currentWorld() {
+		if (Minecraft.getInstance().level == null) {
+			return null;
+		}
+		String world = WorldRecordStore.currentWorld();
+		return world == null ? "unknown" : world; // null here would mean "every world"
 	}
 
 	public static void add(Waypoint waypoint) {
@@ -173,7 +217,7 @@ public final class WaypointManager {
 
 		List<Waypoint> deaths = new ArrayList<>();
 		for (Waypoint w : WAYPOINTS) {
-			if (w.death) {
+			if (w.death && waypoint.world != null && waypoint.world.equals(w.world)) {
 				deaths.add(w);
 			}
 		}

@@ -3,19 +3,11 @@ package unlucky.utility.client.gui.clickgui;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.ui.Theme;
+import unlucky.utility.client.util.ColorUtil;
 
 /**
- * The accent the ClickGUI setting rows draw with, following whichever style is on screen.
- *
- * <p>Both styles deliberately share one set of component classes so their behaviour cannot
- * drift apart — which means the components must not reach for {@link Theme#accent1} by
- * hand. Doing so left Future's aqua glass full of Skeet-green checkboxes, sliders and
- * dropdown marks: every control the user actually touches was themed by the wrong client.
- *
- * <p>Future is defined as a single configurable accent rather than a gradient, so both
- * ends of a gradient collapse onto {@link FuturePalette#accent()} there and the ramp
- * flattens to that one color. Only these accents move; the recessed greys and border
- * blacks around them are neutral enough for both looks and stay put.
+ * Menu and control colors resolved from the active style. Future uses the same
+ * accent at both ends of a gradient and derives its glass surfaces from that hue.
  */
 public final class ClickGuiPalette {
 	private ClickGuiPalette() {
@@ -26,6 +18,17 @@ public final class ClickGuiPalette {
 		ThemeModule theme = UnluckyClient.INSTANCE.modules.get(ThemeModule.class);
 		return theme != null && theme.clickGuiStyle.is("Future");
 	}
+
+	public static int popupButton(boolean active) {
+		if (future()) return active ? hover() : inset();
+		return active ? Theme.panel : Theme.surface;
+	}
+
+	public static int edge() { return future() ? FuturePalette.seam(205) : Theme.borderDark; }
+	public static int inset() { return future() ? FuturePalette.chromeSurface(155) : Theme.sidebar; }
+	public static int hover() { return future() ? ColorUtil.withAlpha(FuturePalette.accent(), 85) : Theme.surface; }
+	public static int stripe() { return future() ? FuturePalette.panelSurface(100) : Theme.window; }
+	public static int headerDim() { return future() ? 0xFFDADAE1 : Theme.textDim; }
 
 	/** Gradient start, or Future's single accent. */
 	public static int accent1() {

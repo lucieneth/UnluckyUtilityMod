@@ -16,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.BlursBackground;
-import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.chests.ChestPanel;
 import unlucky.utility.client.gui.clickgui.FuturePanelLayout.Box;
 import unlucky.utility.client.gui.seeds.SeedPanel;
@@ -25,7 +24,6 @@ import unlucky.utility.client.gui.clickgui.component.GuiComponent;
 import unlucky.utility.client.gui.clickgui.component.ScrollingText;
 import unlucky.utility.client.module.Category;
 import unlucky.utility.client.module.Module;
-import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.settings.Setting;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
@@ -74,16 +72,6 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 	private static Position previewPosition;
 	private static Position chestsPosition;
 	private static Position seedsPosition;
-	/*
-	 * Future is glass over the game, not a modal dialog.  The stock GUI blur API
-	 * is deliberately frame-wide (it has no clipped/per-rectangle variant), so
-	 * using it here made every pixel behind the ClickGUI blurry.  Keep the world
-	 * sharp and let these translucent layers provide the Future look instead.
-	 */
-	/* Matches Future's visible "Window Alpha 121" backdrop setting. */
-	private static final int FUTURE_WINDOW_ALPHA = 121;
-	private static final int FUTURE_PANEL_ALPHA = 153;
-
 	private final Screen parent;
 	private final GuiMotion openAnim = new GuiMotion(115, 0);
 	private final Map<Category, FuturePanel> panels = new EnumMap<>(Category.class);
@@ -183,17 +171,7 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
 		GuiMotion.beginFrame();
-		int mouseX = g.mouseX();
-		int mouseY = g.mouseY();
-		float partialTick = g.partialTicks();
-		ThemeModule theme = UnluckyClient.INSTANCE.modules.get(ThemeModule.class);
-		// The GuiRenderer mixin converts this stock full-frame blur into the
-		// registered panel rectangles before this screen is composited.
-		if (theme != null && theme.blur.get() && FrameBlur.claim(g)) {
-			FuturePanelBlur.beginFrame();
-		}
-		// Future keeps its distinct full-screen black shade over the sharp world.
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), ColorUtil.withAlpha(0xFF000000, Math.round(FUTURE_WINDOW_ALPHA * openAnim.toward(1))));
+		MenuPanel.futureBackground(g, openAnim.toward(1));
 	}
 
 	/** Use the actual, clamped panel rectangles, including the expanded search width.
@@ -346,16 +324,6 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 
 	private static int futureColor() {
 		return FuturePalette.accent();
-	}
-
-	/**
-	 * The important part of the Future look: this is smoky, translucent glass,
-	 * not an accent rectangle behind every row. It follows the configured
-	 * Future hue at a deliberately dark, low-saturation value so disabled rows
-	 * remain readable rather than looking like opaque plastic.
-	 */
-	private static int futurePanelBody() {
-		return FuturePalette.panelSurface(FUTURE_PANEL_ALPHA);
 	}
 
 	/** The reference uses the raw accent at a translucent 44% for enabled rows. */
@@ -733,12 +701,8 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 		}
 
 		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-			FuturePanelBlur.registerPanel(x, y, width, height);
 			int accent = futureColor();
-			g.outline(x, y, width, height, ColorUtil.withAlpha(accent, 212));
-			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, futurePanelBody());
-			Render2D.rect(g, x + 1, y + 1, width - 2, HEADER_H - 1, ColorUtil.withAlpha(accent, 135));
-			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
+			MenuPanel.future(g, x, y, width, height, HEADER_H, false);
 			String toggle = widthToggle();
 			ScrollingText.draw(g, "Chests", x + 5, y + 2, width - Render2D.width(toggle) - 11, Theme.text);
 			Render2D.textNoShadow(g, toggle, x + width - Render2D.width(toggle) - 3, y + 2,
@@ -788,12 +752,8 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 		}
 
 		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-			FuturePanelBlur.registerPanel(x, y, width, height);
 			int accent = futureColor();
-			g.outline(x, y, width, height, ColorUtil.withAlpha(accent, 212));
-			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, futurePanelBody());
-			Render2D.rect(g, x + 1, y + 1, width - 2, HEADER_H - 1, ColorUtil.withAlpha(accent, 135));
-			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
+			MenuPanel.future(g, x, y, width, height, HEADER_H, false);
 			String toggle = widthToggle();
 			ScrollingText.draw(g, "Seed Finder", x + 5, y + 2, width - Render2D.width(toggle) - 11, Theme.text);
 			Render2D.textNoShadow(g, toggle, x + width - Render2D.width(toggle) - 3, y + 2,
@@ -859,13 +819,9 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 
 		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 			hoveredModuleDescription = null;
-			FuturePanelBlur.registerPanel(x, y, width, height);
 			int accent = futureColor();
 			int outline = ColorUtil.withAlpha(accent, 212);
-			g.outline(x, y, width, height, outline);
-			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, active() ? FuturePalette.chromeSurface(251) : futurePanelBody());
-			Render2D.rect(g, x + 1, y + 1, width - 2, HEADER_H - 1, ColorUtil.withAlpha(accent, 135));
-			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
+			MenuPanel.future(g, x, y, width, height, HEADER_H, active());
 			String amount = results.detail() ? detail.module.getName() : "[" + results.count() + "]";
 			ScrollingText.draw(g, "Search", x + 5, y + 2,
 					width - Render2D.width(amount) - 11, Theme.text);
@@ -1092,15 +1048,9 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 
 		void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 			hoveredModuleDescription = null;
-			FuturePanelBlur.registerPanel(x, y, width, height);
 			int accent = futureColor();
 			int outline = ColorUtil.withAlpha(accent, 212);
-			// Outline, do not fill: the body needs to composite directly over the
-			// game world to retain the transparent Future glass effect.
-			g.outline(x, y, width, height, outline);
-			Render2D.rect(g, x + 1, y + 1, width - 2, height - 2, futurePanelBody());
-			Render2D.rect(g, x + 1, y + 1, width - 2, HEADER_H - 1, ColorUtil.withAlpha(accent, 135));
-			Render2D.rect(g, x + 1, y + HEADER_H, width - 2, 1, FuturePalette.seam(150));
+			MenuPanel.future(g, x, y, width, height, HEADER_H, false);
 			String title = category == null ? "Preview" : category.displayName();
 			String amount = preview != null ? widthToggle() : "[" + rows().size() + "]";
 			ScrollingText.draw(g, title, x + 5, y + 2,
@@ -1264,7 +1214,7 @@ public class FutureClickGuiScreen extends SettingsScreen implements BlursBackgro
 			if (!expanded) return;
 
 			int rowY = y + ROW_H;
-			Render2D.rect(g, x, rowY, width, height() - ROW_H, futurePanelBody());
+			Render2D.rect(g, x, rowY, width, height() - ROW_H, MenuPanel.glass());
 			for (GuiComponent component : components) {
 				if (!component.isVisible()) continue;
 				component.setBounds(x + 5, rowY, width - 10 - RowTools.GUTTER);

@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import unlucky.utility.client.UnluckyClient;
+import unlucky.utility.client.gui.atlas.AtlasScreen;
 import unlucky.utility.client.module.modules.client.ThemeModule;
 
 /**
@@ -30,6 +31,7 @@ public final class UiSnow {
 
 	/** Our screens and the title screen we decorate; never containers, never vanilla menus. */
 	public static boolean appliesTo(Screen screen) {
+		if (screen instanceof AtlasScreen) return false; // Drawn in its backdrop so terrain stays legible.
 		if (screen instanceof AbstractContainerScreen<?>) {
 			return false; // PeekScreen and friends: item grids stay clean
 		}

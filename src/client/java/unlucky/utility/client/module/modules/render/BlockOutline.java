@@ -99,7 +99,7 @@ public class BlockOutline extends Module {
 	public final BooleanSetting doubleChestPreview = add(new BooleanSetting("Double chest preview",
 			"Show the matching half when joining a chest", true), placementGhost::get);
 	public final BooleanSetting simulateFluids = add(new BooleanSetting("Simulate fluids",
-			"Predict nearby water and lava flow and where they turn to stone. Off shows just the source.",
+			"Preview bucket flow and mixing, and where a new block diverts water. Amber edges mark receding water.",
 			true), placementGhost::get);
 	public final BooleanSetting animatedFlow = add(new BooleanSetting("Animated flow",
 			"Show the spread one step at a time as you aim, then hold the final preview", false),

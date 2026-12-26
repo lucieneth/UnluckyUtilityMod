@@ -26,6 +26,13 @@ import unlucky.utility.client.util.StorageEspRenderer;
  */
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = {"render", "extractSectionDrawGroups"},
+			at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;chunkSectionFadeInTime:D"))
+	private double unlucky$fadeSeconds(double vanilla) {
+		var fade = UnluckyClient.INSTANCE.modules.get(unlucky.utility.client.module.modules.render.ChunkFade.class);
+		return fade.isEnabled() ? fade.duration.get() / 1000.0 : vanilla;
+	}
+
 	@WrapMethod(method = "submitBlockEntities")
 	private void unlucky$submitBlockEntities(PoseStack poseStack, LevelRenderState renderState,
 			SubmitNodeCollector collector, Operation<Void> original) {

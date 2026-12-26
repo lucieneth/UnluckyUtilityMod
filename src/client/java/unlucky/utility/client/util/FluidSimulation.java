@@ -42,6 +42,49 @@ final class FluidSimulation implements BlockAndTintGetter {
 	private final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
 	private final ArrayDeque<BlockPos> pending = new ArrayDeque<>();
 	private int step;
+	private BlockPos obstacle;
+
+	/** Invalidate only the weaker downstream stream. Refill it from surviving sources,
+	 * tributaries and waterfalls using the same slope search as a poured bucket. */
+	static FluidSimulation obstruct(ClientLevel level, BlockPos pos, BlockState block) {
+		var sim = new FluidSimulation(level, Fluids.WATER, pos, block, false);
+		sim.obstacle = pos;
+		var queue = new ArrayDeque<BlockPos>();
+		var supply = new java.util.LinkedHashSet<BlockPos>();
+		queue.add(pos);
+		while (!queue.isEmpty() && sim.changes.size() < MAX_CELLS) {
+			BlockPos here = queue.removeFirst();
+			FluidState old = sim.terrain.get(here).getFluidState();
+			for (Direction dir : Direction.values()) {
+				BlockPos next = here.relative(dir);
+				if (sim.changes.containsKey(next)) continue;
+				BlockState state = sim.getBlockState(next);
+				FluidState flow = state.getFluidState();
+				if (!flow.is(Fluids.WATER)) continue;
+				if (old.is(Fluids.WATER) && !flow.isSource() && state.is(Blocks.WATER)
+						&& (dir == Direction.DOWN && flow.isFalling()
+						|| dir.getAxis().isHorizontal() && flow.getAmount() < old.getAmount())) {
+					sim.changes.put(next, Blocks.AIR.defaultBlockState());
+					queue.addLast(next);
+					if (sim.changes.size() >= MAX_CELLS) break;
+				} else if (dir != Direction.DOWN) {
+					supply.add(next);
+				}
+			}
+		}
+		supply.removeAll(sim.changes.keySet());
+		sim.pending.addAll(supply);
+		return sim;
+	}
+
+	boolean changed(BlockPos pos) {
+		return !pos.equals(obstacle) && changes.get(pos) != terrain.get(pos);
+	}
+
+	boolean draining(BlockPos pos) {
+		return changed(pos) && terrain.get(pos).getFluidState().is(Fluids.WATER)
+				&& getFluidState(pos).getAmount() < terrain.get(pos).getFluidState().getAmount();
+	}
 
 	FluidSimulation(ClientLevel level, FlowingFluid fluid, BlockPos source, BlockState state, boolean spread) {
 		this.level = level;
@@ -69,6 +112,7 @@ final class FluidSimulation implements BlockAndTintGetter {
 		List<BlockPos> displaced = new ArrayList<>();
 		for (var entry : changes.entrySet()) {
 			BlockPos pos = entry.getKey();
+			if (!changed(pos)) continue;
 			BlockState state = entry.getValue();
 			if (state.is(Blocks.OBSIDIAN)) obsidian++;
 			else if (state.is(Blocks.COBBLESTONE)) cobble++;
@@ -153,6 +197,7 @@ final class FluidSimulation implements BlockAndTintGetter {
 	}
 
 	private boolean open(BlockPos from, Direction direction, BlockPos to) {
+		if (to.equals(obstacle)) return false;
 		BlockState target = getBlockState(to);
 		return rules.unlucky$canPass(this, from, getBlockState(from), direction, to, target, target.getFluidState());
 	}

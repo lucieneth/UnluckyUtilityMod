@@ -1,5 +1,7 @@
 package unlucky.utility.client.gui.friends;
 
+import unlucky.utility.client.gui.clickgui.component.ScrollingText;
+import unlucky.utility.client.gui.clickgui.GuiMotion;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,12 +14,12 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.BlursBackground;
-import unlucky.utility.client.gui.FrameBlur;
 import unlucky.utility.client.gui.clickgui.ClickGuiToolbar;
 import unlucky.utility.client.gui.clickgui.FutureClickGuiToolbar;
-import unlucky.utility.client.module.modules.client.ThemeModule;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
 import unlucky.utility.client.util.ColorUtil;
@@ -39,7 +41,9 @@ public class FriendsScreen extends Screen implements BlursBackground {
 	private static final int PAD = 8;
 
 	private static final TextBox NAME = new TextBox();
-	private static int scroll;
+	private static final GuiMotion.Scroll SCROLL = new GuiMotion.Scroll();
+	/** Where the list was last drawn, which is what clicks are tested against. */
+	private int scroll;
 
 	private int windowX;
 	private int windowY;
@@ -77,57 +81,50 @@ public class FriendsScreen extends Screen implements BlursBackground {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
-		int mouseX = g.mouseX();
-		int mouseY = g.mouseY();
-		float a = g.partialTicks();
-		if (UnluckyClient.INSTANCE.modules.get(ThemeModule.class).blur.get()) {
-			FrameBlur.claim(g);
-		}
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x50 << 24);
+		MenuPanel.background(g, 80);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g) {
 		int mouseX = g.mouseX();
 		int mouseY = g.mouseY();
-		float a = g.partialTicks();
-		// skeet frame matching the ClickGUI window
-		Render2D.rect(g, windowX - 2, windowY - 2, W + 4, windowH + 4, Theme.frame);
-		Render2D.rect(g, windowX, windowY, W, windowH, Theme.window);
-		g.outline(windowX, windowY, W, windowH, Theme.frameBevel);
+		GuiMotion.beginFrame();
+		boolean future = ClickGuiPalette.future();
+		MenuPanel.window(g, windowX, windowY, W, windowH, MenuPanel.metric(MenuPanel.HEADER, 19));
 
-		int x = windowX + PAD;
-		int y = windowY + PAD;
-		Render2D.text(g, "Friends", x, y, Theme.text);
-		String count = FriendManager.all().size() + " added";
-		Render2D.textNoShadow(g, count, windowX + W - PAD - Render2D.width(count), y, Theme.textDim);
-		y += 14;
-
-		// input field + Add button
-		int addW = 34;
-		int fieldW = W - 2 * PAD - addW - 4;
-		Render2D.rect(g, x - 1, y - 1, fieldW + 2, FIELD_H + 2, Theme.borderDark);
-		Render2D.rect(g, x, y, fieldW, FIELD_H, Theme.surface);
-		NAME.render(g, x + 4, y + 4, fieldW - 8, true, "Player name...");
-		boolean addHover = Render2D.hovered(mouseX, mouseY, addX(), y, addW, FIELD_H);
-		Render2D.rect(g, addX() - 1, y - 1, addW + 2, FIELD_H + 2, Theme.borderDark);
-		Render2D.rect(g, addX(), y, addW, FIELD_H, addHover ? Theme.surface : Theme.sidebar);
+		int x = windowX + MenuPanel.metric(6, PAD);
+		int fieldY = fieldY();
+		boolean addHover = Render2D.hovered(mouseX, mouseY, addX(), fieldY, addW(), fieldH());
 		String addLabel = lookupBusy ? "..." : "Add";
-		Render2D.textNoShadow(g, addLabel, addX() + (addW - Render2D.width(addLabel)) / 2, y + 4,
-				addHover ? Theme.text : Theme.textDim);
-		y += FIELD_H + 4;
-
-		if (!status.isEmpty()) {
-			Render2D.textNoShadow(g, status, x, y, statusColor);
+		if (future) {
+			MenuPanel.title(g, windowX, windowY, W, "Friends", "[" + FriendManager.all().size() + "]");
+			MenuPanel.fieldRow(g, windowX, fieldY, W, true, false);
+			MenuPanel.cell(g, addX(), fieldY, addW(), fieldH(), addLabel, false, addHover);
+			if (!status.isEmpty()) {
+				MenuPanel.seam(g, windowX, listBottom(), W);
+				ScrollingText.draw(g, status, x, listBottom() + 4, W - 12, statusColor);
+			}
+		} else {
+			int y = windowY + PAD;
+			Render2D.text(g, "Friends", x, y, Theme.text);
+			String count = FriendManager.all().size() + " added";
+			Render2D.textNoShadow(g, count, windowX + W - PAD - Render2D.width(count), y, ClickGuiPalette.headerDim());
+			MenuPanel.field(g, x, fieldY, fieldW(), FIELD_H);
+			MenuPanel.button(g, addX(), fieldY, addW(), FIELD_H, addHover);
+			Render2D.textNoShadow(g, addLabel, addX() + (addW() - Render2D.width(addLabel)) / 2, fieldY + 4,
+					addHover ? Theme.text : Theme.textDim);
+			if (!status.isEmpty()) {
+				Render2D.textNoShadow(g, status, x, fieldY + FIELD_H + 4, statusColor);
+			}
 		}
-		y += 11;
+		NAME.render(g, fieldTextX(), fieldY + MenuPanel.metric(3, 4), fieldTextW(), true, "Player name...");
 
 		// friend list
-		int listTop = y;
-		int listBottom = windowY + windowH - PAD;
+		int listTop = listTop();
+		int listBottom = listBottom();
 		List<Map.Entry<UUID, String>> friends = new ArrayList<>(FriendManager.all().entrySet());
 		int contentH = friends.size() * ROW_H;
-		scroll = Math.clamp(scroll, 0, Math.max(0, contentH - (listBottom - listTop)));
+		scroll = SCROLL.display(Math.max(0, contentH - (listBottom - listTop)));
 		g.enableScissor(windowX, listTop, windowX + W, listBottom);
 		if (friends.isEmpty()) {
 			Render2D.textNoShadow(g, "No friends yet — middle-click a player", x, listTop + 4, Theme.textDim);
@@ -135,9 +132,13 @@ public class FriendsScreen extends Screen implements BlursBackground {
 		int rowY = listTop - scroll;
 		for (Map.Entry<UUID, String> entry : friends) {
 			if (rowY + ROW_H >= listTop && rowY <= listBottom) {
-				boolean rowHover = Render2D.hovered(mouseX, mouseY, x, rowY, W - 2 * PAD, ROW_H);
-				if (rowHover) {
-					Render2D.rect(g, x, rowY, W - 2 * PAD, ROW_H, Theme.surface);
+				boolean rowHover = mouseY >= listTop && mouseY < listBottom && (future
+						? Render2D.hovered(mouseX, mouseY, windowX + 1, rowY, W - 2, ROW_H)
+						: Render2D.hovered(mouseX, mouseY, x, rowY, W - 2 * PAD, ROW_H));
+				if (future) {
+					MenuPanel.row(g, windowX, rowY, W, ROW_H, false, rowHover);
+				} else if (rowHover) {
+					Render2D.rect(g, x, rowY, W - 2 * PAD, ROW_H, ClickGuiPalette.hover());
 				}
 				// chibi sprite icon (async-composed); flat face until it cooks
 				var sprite = PlayerSprite.get(entry.getKey());
@@ -160,14 +161,7 @@ public class FriendsScreen extends Screen implements BlursBackground {
 		}
 		g.disableScissor();
 
-		// scrollbar
-		int viewH = listBottom - listTop;
-		if (contentH > viewH) {
-			int barH = Math.max(viewH * viewH / contentH, 10);
-			int barY = listTop + (viewH - barH) * scroll / Math.max(1, contentH - viewH);
-			Render2D.rect(g, windowX + W - 4, listTop, 2, viewH, Theme.surface);
-			Render2D.verticalGradient(g, windowX + W - 4, barY, 2, barH, Theme.accent1, Theme.accent2);
-		}
+		MenuPanel.scrollbar(g, windowX + W, listTop, listBottom - listTop, contentH, scroll, Theme.sidebar);
 
 		if (FutureClickGuiToolbar.isSelected()) {
 			String toolbarLabel = FutureClickGuiToolbar.draw(g, mouseX, mouseY, width, height,
@@ -183,24 +177,51 @@ public class FriendsScreen extends Screen implements BlursBackground {
 		}
 	}
 
+	// Future: a full-width field row under the header, rows to the window's edges and
+	// the status line at the bottom. Otherwise everything is inset by PAD.
+
+	private int addW() {
+		return MenuPanel.metric(39, 34);
+	}
+
 	private int addX() {
-		return windowX + W - PAD - 34;
+		return windowX + W - addW() - MenuPanel.metric(1, PAD);
 	}
 
 	private int removeX() {
-		return windowX + W - PAD - 14;
+		return windowX + W - MenuPanel.metric(18, PAD + 14);
 	}
 
 	private int fieldX() {
-		return windowX + PAD;
+		return windowX + MenuPanel.metric(1, PAD);
 	}
 
 	private int fieldY() {
-		return windowY + PAD + 14;
+		return windowY + MenuPanel.metric(MenuPanel.HEADER + 1, PAD + 14);
+	}
+
+	private int fieldH() {
+		return MenuPanel.metric(MenuPanel.ROW - 1, FIELD_H);
+	}
+
+	private int fieldW() {
+		return addX() - fieldX() - MenuPanel.metric(0, 4);
+	}
+
+	private int fieldTextX() {
+		return fieldX() + MenuPanel.metric(5, 4);
+	}
+
+	private int fieldTextW() {
+		return fieldW() - MenuPanel.metric(10, 8);
 	}
 
 	private int listTop() {
-		return fieldY() + FIELD_H + 4 + 11;
+		return fieldY() + MenuPanel.metric(MenuPanel.ROW, FIELD_H + 4 + 11);
+	}
+
+	private int listBottom() {
+		return windowY + windowH - (ClickGuiPalette.future() ? status.isEmpty() ? 1 : 1 + MenuPanel.ROW : PAD);
 	}
 
 	private void submit() {
@@ -216,7 +237,7 @@ public class FriendsScreen extends Screen implements BlursBackground {
 					lookupBusy = false;
 					boolean added = FriendManager.add(uuid, realName);
 					status = realName + (added ? " added" : " already added (name refreshed)");
-					statusColor = added ? Theme.accent1 : Theme.textDim;
+					statusColor = added ? ClickGuiPalette.accent1() : Theme.textDim;
 					NAME.clear();
 				},
 				message -> {
@@ -244,20 +265,19 @@ public class FriendsScreen extends Screen implements BlursBackground {
 			}
 			return true;
 		}
-		int fieldW = W - 2 * PAD - 34 - 4;
-		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mx, my, fieldX(), fieldY(), fieldW, FIELD_H)) {
-			NAME.click(mx - (fieldX() + 4));
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mx, my, fieldX(), fieldY(), fieldW(), fieldH())) {
+			NAME.click(mx - fieldTextX());
 			draggingName = true;
 			return true;
 		}
-		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mx, my, addX(), fieldY(), 34, FIELD_H)) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && Render2D.hovered(mx, my, addX(), fieldY(), addW(), fieldH())) {
 			submit();
 			return true;
 		}
 		// remove buttons in the list
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			int listTop = listTop();
-			int listBottom = windowY + windowH - PAD;
+			int listBottom = listBottom();
 			int rowY = listTop - scroll;
 			for (Map.Entry<UUID, String> entry : new ArrayList<>(FriendManager.all().entrySet())) {
 				if (my >= Math.max(rowY, listTop) && my < Math.min(rowY + ROW_H, listBottom)
@@ -276,7 +296,7 @@ public class FriendsScreen extends Screen implements BlursBackground {
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (draggingName) {
-			NAME.drag(event.x() - (fieldX() + 4));
+			NAME.drag(event.x() - fieldTextX());
 			return true;
 		}
 		return super.mouseDragged(event, dx, dy);
@@ -290,7 +310,8 @@ public class FriendsScreen extends Screen implements BlursBackground {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll -= (int) (scrollY * 15);
+		SCROLL.move((int) (-scrollY * MenuPanel.metric(20, 15)),
+				Math.max(0, FriendManager.all().size() * ROW_H - (listBottom() - listTop())));
 		return true;
 	}
 

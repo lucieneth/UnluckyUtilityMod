@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.configs;
 
+import unlucky.utility.client.gui.clickgui.MenuPanel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -98,19 +99,21 @@ public final class WhatsNewScreen extends DetailScreen {
 	private void move(int delta) {
 		if (archive.size() < 2) return;
 		page = Math.floorMod(page + delta, archive.size());
-		scroll = 0;
+		scrollToTop();
 		wrap();
 	}
+
+	private int pageY() { return headY() + MenuPanel.metric(0, 1); }
 
 	@Override
 	protected int header(GuiGraphicsExtractor g) {
 		if (archive.isEmpty()) return lines.size();
 		String count = (page + 1) + " / " + archive.size();
-		Render2D.textNoShadow(g, count, x + w - Render2D.width(count), y + 3, Theme.textDim);
-		button(g, x, y + 19, 52, "< Newer", false);
-		button(g, x + w - 52, y + 19, 52, "Older >", false);
-		ScrollingText.drawCentered(g, archive.get(page).label, x + 56, y + 23, w - 112, accent());
-		ScrollingText.drawRight(g, "Left / Right to switch releases", x + 54, bottom + 11, w - 54, Theme.textDim);
+		status(g, count, w / 2, Theme.textDim);
+		button(g, x, pageY(), 52, "< Newer", false);
+		button(g, x + w - 52, pageY(), 52, "Older >", false);
+		ScrollingText.drawCentered(g, archive.get(page).label, x + 56, headTextY(), w - 112, accent());
+		ScrollingText.drawRight(g, "Left / Right to switch releases", x + 54, footTextY(), w - 54 - MenuPanel.metric(5, 0), Theme.textDim);
 		return lines.size();
 	}
 
@@ -122,8 +125,8 @@ public final class WhatsNewScreen extends DetailScreen {
 
 	@Override
 	protected void click(double mx, double my) {
-		if (Render2D.hovered(mx, my, x, y + 19, 52, 16)) move(-1);
-		if (Render2D.hovered(mx, my, x + w - 52, y + 19, 52, 16)) move(1);
+		if (Render2D.hovered(mx, my, x, pageY(), 52, buttonH())) move(-1);
+		if (Render2D.hovered(mx, my, x + w - 52, pageY(), 52, buttonH())) move(1);
 	}
 
 	@Override

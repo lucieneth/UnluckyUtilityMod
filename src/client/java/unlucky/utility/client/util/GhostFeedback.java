@@ -14,24 +14,26 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import unlucky.utility.client.ui.Theme;
 
 /** Compact, optional readout and depth-tested edges for the current placement only. */
-final class GhostFeedback {
+public final class GhostFeedback {
 	static final int BLOCKED = 0xFFFF6464;
 	static final int BREAKS = 0xFFFFAB54;
 	private String title;
 	private List<String> rows;
 	private int color;
 
-	void clear() {
+	boolean visible() { return title != null; }
+
+	public void clear() {
 		title = null;
 	}
 
-	void show(String title, int color, List<String> rows) {
+	public void show(String title, int color, List<String> rows) {
 		this.title = title;
 		this.rows = rows;
 		this.color = color;
 	}
 
-	void render(GuiGraphicsExtractor g) {
+	public void render(GuiGraphicsExtractor g) {
 		if (title == null) return;
 		int w = Render2D.width(title);
 		for (String row : rows) w = Math.max(w, Render2D.width(row));

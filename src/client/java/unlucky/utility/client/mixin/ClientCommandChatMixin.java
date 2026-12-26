@@ -20,6 +20,15 @@ import unlucky.utility.client.gui.chat.ClientCommandChatUi;
 public abstract class ClientCommandChatMixin {
 	@Shadow protected EditBox input;
 
+	@Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
+	private void unlucky$trackCoordinates(net.minecraft.network.chat.Style style, boolean insertion,
+			CallbackInfoReturnable<Boolean> cir) {
+		if (!insertion && unlucky.utility.client.UnluckyClient.INSTANCE.modules
+				.get(unlucky.utility.client.module.modules.misc.ChatWaypoints.class).click(style)) {
+			cir.setReturnValue(true);
+		}
+	}
+
 	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
 	private void unlucky$clientCommandKeys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
 		if (ClientCommandChatUi.keyPressed(input, event)) {

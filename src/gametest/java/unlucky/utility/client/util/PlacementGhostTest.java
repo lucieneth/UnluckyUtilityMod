@@ -40,6 +40,7 @@ public final class PlacementGhostTest implements ModuleTest {
 		boolean simulate = outline.simulateFluids.get();
 		boolean animated = outline.animatedFlow.get();
 		boolean info = outline.placementInfo.get();
+		boolean transparency = context.computeOnClient(mc -> mc.options.improvedTransparency().get());
 		int slot = context.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
 		String home = context.computeOnClient(mc -> mc.player.getX() + " " + mc.player.getY() + " "
 				+ mc.player.getZ() + " " + mc.player.getYRot() + " " + mc.player.getXRot());
@@ -72,6 +73,7 @@ public final class PlacementGhostTest implements ModuleTest {
 				require(lava.changes().size() == 25, "Overworld lava should reach three blocks");
 				require(mc.level.getBlockState(pos).isAir() && !water.terrainChanged(), "Preview changed real terrain");
 				checkMixing(mc.level, pos);
+				checkDiversion(mc.level, pos);
 				checkPreview(mc.level, pos, outline);
 				require(PlacementGhost.obstruction(mc.level, mc.player.blockPosition(), Blocks.STONE.defaultBlockState())
 						.equals(mc.player.getBoundingBox()), "Player collision bounds");
@@ -86,7 +88,52 @@ public final class PlacementGhostTest implements ModuleTest {
 				context.waitTicks(9);
 				context.takeScreenshot("ghost_" + item);
 			}
-			context.runOnClient(mc -> outline.placementInfo.set(true));
+			server.runCommand("fill " + pad + " minecraft:ice");
+			server.runCommand("item replace entity @p hotbar.7 with minecraft:water_bucket");
+			context.waitTicks(12);
+			context.takeScreenshot("ghost_ice_flow");
+			context.runOnClient(mc -> outline.simulateFluids.set(false));
+			context.waitTicks(5);
+			context.takeScreenshot("ghost_ice_source");
+			server.runCommand("item replace entity @p hotbar.7 with minecraft:stone");
+			context.waitTicks(5);
+			context.takeScreenshot("ghost_ice_block");
+			server.runCommand("item replace entity @p hotbar.7 with minecraft:ender_chest");
+			context.waitTicks(5);
+			context.takeScreenshot("ghost_ice_ender_chest");
+			context.runOnClient(mc -> mc.options.improvedTransparency().set(true));
+			try {
+				context.waitTicks(20);
+				context.takeScreenshot("ghost_ice_ender_chest_oit");
+				server.runCommand("item replace entity @p hotbar.7 with minecraft:stone");
+				context.waitTicks(5);
+				context.takeScreenshot("ghost_ice_block_oit");
+			} finally {
+				context.runOnClient(mc -> mc.options.improvedTransparency().set(transparency));
+			}
+			// Water is contained by an ice rim, so nothing flows off the test floor.
+			server.runCommand("fill " + coords(pos.offset(-5, 0, -5)) + " " + coords(pos.offset(5, 0, 5)) + " ice");
+			server.runCommand("fill " + coords(pos.offset(-4, 0, -4)) + " " + coords(pos.offset(4, 0, 4)) + " water");
+			server.runCommand(view + "-18 27");
+			context.waitTicks(20);
+			context.takeScreenshot("ghost_through_water");
+			for (String item : List.of("ender_chest", "oak_stairs", "lava_bucket")) {
+				server.runCommand("item replace entity @p hotbar.7 with minecraft:" + item);
+				context.waitTicks(6);
+				context.takeScreenshot("ghost_through_water_" + item);
+			}
+			// A post beside the crosshair: the ghost must not show through it.
+			server.runCommand("item replace entity @p hotbar.7 with minecraft:stone");
+			server.runCommand("setblock " + coords(pos.offset(0, 0, -1)) + " oak_fence[waterlogged=true]");
+			context.waitTicks(8);
+			context.takeScreenshot("ghost_through_water_post");
+			server.runCommand("fill " + coords(pos.offset(-5, 0, -5)) + " " + coords(pos.offset(5, 0, 5)) + " air");
+			server.runCommand(view + "-18 27");
+			server.runCommand("fill " + pad + " minecraft:grass_block");
+			context.runOnClient(mc -> {
+				outline.simulateFluids.set(true);
+				outline.placementInfo.set(true);
+			});
 			server.runCommand("setblock " + coords(pos.east()) + " chest[facing=north]");
 			server.runCommand("item replace entity @p hotbar.7 with minecraft:chest");
 			context.waitTicks(8);
@@ -222,6 +269,35 @@ public final class PlacementGhostTest implements ModuleTest {
 	}
 
 	// Keep the test fluids stationary for the duration of a single client task.
+	private static void checkDiversion(ClientLevel level, BlockPos pos) {
+		var original = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+		for (int x = -1; x <= 2; x++) {
+			for (int z = -1; z <= 1; z++) {
+				var p = pos.offset(x, 0, z);
+				original.put(p, level.getBlockState(p));
+			}
+		}
+		try {
+			for (int x = -1; x <= 2; x++) {
+				var water = x == -1 ? Fluids.WATER.getSource() : Fluids.WATER.getFlowing(7 - x);
+				level.setBlock(pos.offset(x, 0, 0), water.createLegacyBlock(), Block.UPDATE_NONE);
+			}
+			var divert = FluidSimulation.obstruct(level, pos, Blocks.STONE.defaultBlockState());
+			divert.advance(64);
+			require(divert.getFluidState(pos).isEmpty() && divert.getFluidState(pos.north()).is(Fluids.WATER)
+					&& divert.getFluidState(pos.east()).getAmount() == 4, "Water should detour around stone");
+			for (int x = -1; x <= 2; x++) {
+				for (int z : new int[]{-1, 1}) level.setBlock(pos.offset(x, 0, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+			}
+			var blocked = FluidSimulation.obstruct(level, pos, Blocks.STONE.defaultBlockState());
+			blocked.advance(64);
+			require(blocked.draining(pos.east()) && blocked.getFluidState(pos.east()).isEmpty()
+					&& level.getFluidState(pos.east()).getAmount() == 6, "Closed channel must drain in preview only");
+		} finally {
+			original.forEach((p, state) -> level.setBlock(p, state, Block.UPDATE_NONE));
+		}
+	}
+
 	private static void checkMixing(ClientLevel level, BlockPos pos) {
 		var before = level.getBlockState(pos);
 		try {

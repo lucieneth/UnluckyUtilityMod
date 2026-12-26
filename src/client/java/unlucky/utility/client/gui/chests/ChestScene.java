@@ -1,5 +1,6 @@
 package unlucky.utility.client.gui.chests;
 
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.util.MathUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -628,8 +629,8 @@ final class ChestScene {
 				screenX(feet.x + r, feet.z), screenY(feet.x + r, feet.y + 0.02, feet.z),
 				screenX(feet.x, feet.z + r), screenY(feet.x, feet.y + 0.02, feet.z + r),
 				screenX(feet.x - r, feet.z), screenY(feet.x - r, feet.y + 0.02, feet.z)};
-		overlay.add(new Prim(xy, null, null, ColorUtil.withAlpha(Theme.accent1, 220), 0, 0));
-		labels.add(new Label("You", sx, sy - 2, Theme.accent1 | 0xFF000000));
+		overlay.add(new Prim(xy, null, null, ColorUtil.withAlpha(ClickGuiPalette.accent1(), 220), 0, 0));
+		labels.add(new Label("You", sx, sy - 2, ClickGuiPalette.accent1() | 0xFF000000));
 	}
 
 	/** The eight corners of what an entry looks like from outside: the chest's body, or a full barrel. */

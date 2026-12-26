@@ -936,7 +936,8 @@ public final class CommandManager {
 				out.accept(added == null
 						? "Join a world first"
 						: "Waypoint '" + name + "' saved at " + added.pos.getX() + " "
-								+ added.pos.getY() + " " + added.pos.getZ());
+								+ added.pos.getY() + " " + added.pos.getZ()
+								+ (module.isEnabled() ? "" : " - enable Waypoints to see it"));
 			}
 			case "remove" -> {
 				var match = all.stream().filter(w -> w.name.equalsIgnoreCase(name)).findFirst();

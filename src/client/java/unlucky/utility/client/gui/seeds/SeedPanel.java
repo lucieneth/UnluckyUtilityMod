@@ -1,6 +1,8 @@
 package unlucky.utility.client.gui.seeds;
 
+import unlucky.utility.client.gui.clickgui.FuturePalette;
 import java.util.ArrayList;
+import unlucky.utility.client.util.waypoints.NavigationPin;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -14,11 +16,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.WorldOptions;
-import net.minecraft.world.level.storage.LevelResource;
 import unlucky.utility.client.gui.seeds.SeedWorld.Dimension;
 import unlucky.utility.client.ui.TextBox;
 import unlucky.utility.client.ui.Theme;
@@ -86,7 +86,9 @@ public final class SeedPanel {
 	private final Style style;
 	private Field focus;
 	private Field selecting = Field.NONE;
-	private boolean panning;
+	private boolean panning, dragged;
+	private static boolean structures;
+	private Rect filter = Rect.NONE;
 	private double panX, panY;
 
 	private Rect bounds = Rect.NONE, seedField = Rect.NONE, worldButton = Rect.NONE, tabs = Rect.NONE;
@@ -183,6 +185,9 @@ public final class SeedPanel {
 
 	public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, int accent) {
 		layout(x, y, w, h);
+		int toggle = searchField.w >= 150 ? 72 : 42;
+		filter = new Rect(searchField.x + searchField.w - toggle, searchField.y, toggle, FIELD_H);
+		searchField = new Rect(searchField.x, searchField.y, searchField.w - toggle - GAP, FIELD_H);
 		followWorld();
 		settleSeed(false);
 		if (MAP.poll()) {
@@ -194,7 +199,10 @@ public final class SeedPanel {
 					true, mouseX, mouseY);
 		}
 		drawTabs(g, mouseX, mouseY, accent);
-		field(g, searchField, SEARCH, focus == Field.SEARCH, "Search biomes", mouseX, mouseY, accent);
+		field(g, searchField, SEARCH, focus == Field.SEARCH, "Search", mouseX, mouseY, accent);
+		button(g, filter, structures ? label(filter.w, "Structures", "Sites") : label(filter.w, "Biomes", "Biome"), true, mouseX, mouseY);
+		if (filter.has(mouseX, mouseY)) g.setTooltipForNextFrame(Component.literal(structures
+				? "Show biomes" : "Show predicted structures"), mouseX, mouseY);
 		drawList(g, mouseX, mouseY, accent);
 		button(g, nearest, "Nearest", canSearch(), mouseX, mouseY);
 		button(g, center, "Center", true, mouseX, mouseY);
@@ -207,12 +215,17 @@ public final class SeedPanel {
 	}
 
 	private int fieldColor(boolean hover) {
-		int color = hover ? Theme.surface : Theme.sidebar;
-		return style == Style.FUTURE ? ColorUtil.withAlpha(color, hover ? 150 : 110) : color;
+		if (style == Style.FUTURE) return hover ? ColorUtil.withAlpha(FuturePalette.accent(), 40) : FuturePalette.chromeSurface(110);
+		return hover ? Theme.surface : Theme.sidebar;
 	}
 
 	private void field(GuiGraphicsExtractor g, Rect r, TextBox box, boolean typing, String placeholder,
 			int mouseX, int mouseY, int accent) {
+		if (style == Style.FUTURE) {
+			Render2D.rect(g, r.x, r.y, r.w, r.h, typing ? ColorUtil.withAlpha(accent, 54) : fieldColor(r.has(mouseX, mouseY)));
+			box.render(g, r.x + 4, r.y + (r.h - 8) / 2, r.w - 8, typing, placeholder);
+			return;
+		}
 		Render2D.rect(g, r.x, r.y, r.w, r.h, typing ? ColorUtil.withAlpha(accent, 200) : Theme.borderDark);
 		Render2D.rect(g, r.x + 1, r.y + 1, r.w - 2, r.h - 2, fieldColor(r.has(mouseX, mouseY)));
 		box.render(g, r.x + 4, r.y + 4, r.w - 8, typing, placeholder);
@@ -220,8 +233,12 @@ public final class SeedPanel {
 
 	private void button(GuiGraphicsExtractor g, Rect r, String text, boolean enabled, int mouseX, int mouseY) {
 		boolean hover = enabled && r.has(mouseX, mouseY);
-		Render2D.rect(g, r.x, r.y, r.w, r.h, Theme.borderDark);
-		Render2D.rect(g, r.x + 1, r.y + 1, r.w - 2, r.h - 2, fieldColor(hover));
+		if (style == Style.FUTURE) {
+			Render2D.rect(g, r.x, r.y, r.w, r.h, fieldColor(hover));
+		} else {
+			Render2D.rect(g, r.x, r.y, r.w, r.h, Theme.borderDark);
+			Render2D.rect(g, r.x + 1, r.y + 1, r.w - 2, r.h - 2, fieldColor(hover));
+		}
 		Render2D.textNoShadow(g, text, r.x + (r.w - Render2D.width(text)) / 2, r.y + 4,
 				!enabled ? ColorUtil.withAlpha(Theme.textDim, 110) : hover ? Theme.text : Theme.textDim);
 	}
@@ -251,14 +268,17 @@ public final class SeedPanel {
 			int left = tabLeft(i), right = tabLeft(i + 1);
 			boolean active = all[i] == MAP.dimension();
 			boolean hover = tabs.has(mouseX, mouseY) && mouseX >= left && mouseX < right;
+			if (style == Style.FUTURE) {
+				Render2D.rect(g, left, tabs.y, right - left, tabs.h, active ? ColorUtil.withAlpha(accent, 90) : fieldColor(hover));
+			}
 			String text = tabLabel(all[i]);
-			Render2D.textNoShadow(g, text, left + (right - left - Render2D.width(text)) / 2, tabs.y + 1,
+			Render2D.textNoShadow(g, text, left + (right - left - Render2D.width(text)) / 2, tabs.y + (style == Style.FUTURE ? (tabs.h - 8) / 2 : 1),
 					active || hover ? Theme.text : Theme.textDim);
-			if (active) {
+			if (active && style == Style.SKEET) {
 				Render2D.rect(g, left, tabs.y + tabs.h - 1, right - left, 1, accent);
 			}
 			if (i > 0) {
-				Render2D.rect(g, left, tabs.y, 1, tabs.h, Theme.borderDark);
+				Render2D.rect(g, left, tabs.y, 1, tabs.h, style == Style.FUTURE ? FuturePalette.seam(150) : Theme.borderDark);
 			}
 		}
 	}
@@ -266,7 +286,7 @@ public final class SeedPanel {
 	private List<String> matches() {
 		String query = SEARCH.text().trim().toLowerCase(Locale.ROOT);
 		List<String> found = new ArrayList<>();
-		for (String biome : MAP.biomes()) {
+		for (String biome : structures && MAP.seed() != null ? SeedStructures.filters(MAP.dimension()) : MAP.biomes()) {
 			if (query.isEmpty() || name(biome).toLowerCase(Locale.ROOT).contains(query)
 					|| biome.contains(query.replace(' ', '_'))) {
 				found.add(biome);
@@ -276,6 +296,7 @@ public final class SeedPanel {
 	}
 
 	private static String name(String biome) {
+		if (biome.startsWith("#")) return SeedStructures.name(biome);
 		return Component.translatable("biome.minecraft." + biome).getString();
 	}
 
@@ -290,7 +311,7 @@ public final class SeedPanel {
 		List<String> biomes = matches();
 		if (biomes.isEmpty()) {
 			String text = MAP.seed() == null ? "Enter a seed" : MAP.failed() ? "Failed to load"
-					: MAP.biomes().isEmpty() ? loadingText() : "No biomes found";
+					: MAP.biomes().isEmpty() ? loadingText() : "No matches";
 			Render2D.textNoShadow(g, fit(text, list.w), list.x + 2, list.y + 2, Theme.textDim);
 			return;
 		}
@@ -306,14 +327,17 @@ public final class SeedPanel {
 			}
 			boolean picked = biome.equals(MAP.selected());
 			boolean hover = list.has(mouseX, mouseY) && Render2D.hovered(mouseX, mouseY, x, y, cellW, ITEM_H);
-			if (picked) {
+			if (style == Style.FUTURE) {
+				if (picked) Render2D.rect(g, x, y, cellW, ITEM_H, ColorUtil.withAlpha(accent, 112));
+				else if (hover) Render2D.rect(g, x, y, cellW, ITEM_H, ColorUtil.withAlpha(Theme.text, 24));
+			} else if (picked) {
 				Render2D.rect(g, x, y, cellW, ITEM_H, fieldColor(true));
 				Render2D.rect(g, x, y, 2, ITEM_H, accent);
 			} else if (hover) {
 				Render2D.rect(g, x, y, cellW, ITEM_H, ColorUtil.withAlpha(Theme.surface, 150));
 			}
 			Render2D.rect(g, x + 4, y + 2, 8, 8, Theme.borderDark);
-			Render2D.rect(g, x + 5, y + 3, 6, 6, SeedWorld.color(biome));
+			Render2D.rect(g, x + 5, y + 3, 6, 6, structures ? 0xFFFFCF65 : SeedWorld.color(biome));
 			String full = name(biome), text = fit(full, cellW - 17);
 			Render2D.textNoShadow(g, text, x + 15, y + 2, picked || hover ? Theme.text : Theme.textDim);
 			if (hover && !text.equals(full)) {
@@ -324,8 +348,9 @@ public final class SeedPanel {
 		if (total > list.h) {
 			int thumb = Math.max(10, list.h * list.h / total);
 			int thumbY = list.y + (list.h - thumb) * scroll / (total - list.h);
-			Render2D.rect(g, list.x + list.w - 2, list.y, 2, list.h, ColorUtil.withAlpha(Theme.surface, 200));
-			Render2D.rect(g, list.x + list.w - 2, thumbY, 2, thumb, accent);
+			Render2D.rect(g, list.x + list.w - 2, list.y, 2, list.h,
+					style == Style.FUTURE ? ColorUtil.withAlpha(Theme.borderDark, 190) : ColorUtil.withAlpha(Theme.surface, 200));
+			Render2D.rect(g, list.x + list.w - 2, thumbY, 2, thumb, style == Style.FUTURE ? ColorUtil.withAlpha(accent, 212) : accent);
 		}
 	}
 
@@ -338,6 +363,13 @@ public final class SeedPanel {
 			return;
 		}
 		g.enableScissor(map.x, map.y, map.x + map.w, map.y + map.h);
+		for (var site : MAP.sites()) {
+			int sx = map.x + MAP.pixelX(site.x()), sy = map.y + MAP.pixelY(site.z());
+			if (map.has(sx, sy)) {
+				Render2D.rect(g, sx - 2, sy - 2, 5, 5, 0xFF3B2517);
+				Render2D.rect(g, sx - 1, sy - 1, 3, 3, 0xFFFFCF65);
+			}
+		}
 		int[] player = player();
 		if (player != null) {
 			marker(g, player[0], player[1], 0xFFFFFFFF);
@@ -345,6 +377,10 @@ public final class SeedPanel {
 		SeedMap.Result result = MAP.result();
 		if (result != null && result.found()) {
 			marker(g, result.x(), result.z(), 0xFFFF3B3B);
+		}
+		var pin = NavigationPin.current();
+		if (pin != null && pin.dimension.equals(MAP.dimension().level.identifier().getPath())) {
+			marker(g, pin.pos.getX(), pin.pos.getZ(), 0xFF44FFCC);
 		}
 		g.disableScissor();
 	}
@@ -366,9 +402,11 @@ public final class SeedPanel {
 		if (noticeUp()) {
 			left = notice;
 		} else if (MAP.seed() != null && map.has(mouseX, mouseY)) {
+			var site = nearby(mouseX, mouseY);
 			String biome = MAP.biomeAt(mouseX - map.x, mouseY - map.y);
-			left = MAP.blockX(mouseX - map.x) + ", " + MAP.blockZ(mouseY - map.y)
-					+ (biome == null ? "" : " " + name(biome));
+			left = site != null ? name(MAP.selected()) + " ?  " + site.x() + ", " + site.z()
+					: MAP.blockX(mouseX - map.x) + ", " + MAP.blockZ(mouseY - map.y)
+							+ (biome == null ? "" : " " + name(biome));
 		} else {
 			String[] answer = answer();
 			left = answer[0] + (answer[1].isEmpty() ? "" : ", " + answer[1]);
@@ -388,7 +426,7 @@ public final class SeedPanel {
 		}
 		SeedMap.Result result = MAP.result();
 		if (result == null) {
-			return new String[] {"", ""};
+			return new String[] {MAP.structure() ? "Predicted sites" : "Click to track", ""};
 		}
 		if (!result.found()) {
 			return new String[] {"None found", "within " + SeedMap.REACH + " blocks"};
@@ -450,20 +488,6 @@ public final class SeedPanel {
 		}
 	}
 
-	/** The server's address or the save's folder (names repeat, folders do not); null in neither. */
-	private static String currentWorld() {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null) {
-			return null;
-		}
-		var local = mc.getSingleplayerServer();
-		if (local != null) {
-			return "sp:" + local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
-		}
-		ServerData server = mc.getCurrentServer();
-		return server == null ? null : "mp:" + server.ip.trim().toLowerCase(Locale.ROOT);
-	}
-
 	private static void rememberSeed() {
 		if (world == null) {
 			return;
@@ -477,7 +501,7 @@ public final class SeedPanel {
 
 	/** Swaps in the seed of the world the player is in now, and starts its map at the player. */
 	private static void followWorld() {
-		String now = currentWorld();
+		String now = unlucky.utility.client.util.WorldRecordStore.currentWorld();
 		if (now == null || now.equals(world)) {
 			return;
 		}
@@ -575,6 +599,14 @@ public final class SeedPanel {
 		}
 		boolean leftClick = button == InputConstants.MOUSE_BUTTON_LEFT;
 		boolean rightClick = button == InputConstants.MOUSE_BUTTON_RIGHT;
+		if (leftClick && filter.has(mouseX, mouseY)) {
+			structures = !structures;
+			MAP.select(null);
+			SEARCH.clear();
+			scroll = 0;
+			focus = Field.SEARCH;
+			return true;
+		}
 		if (seedField.has(mouseX, mouseY) || searchField.has(mouseX, mouseY)) {
 			boolean seed = seedField.has(mouseX, mouseY);
 			TextBox box = seed ? SEED : SEARCH;
@@ -591,6 +623,7 @@ public final class SeedPanel {
 		if (map.has(mouseX, mouseY) && MAP.seed() != null) {
 			if (leftClick) {
 				panning = true;
+				dragged = false;
 				panX = mouseX;
 				panY = mouseY;
 			} else if (rightClick) {
@@ -636,6 +669,8 @@ public final class SeedPanel {
 
 	public boolean mouseDragged(double mouseX, double mouseY) {
 		if (panning) {
+			if (!dragged && Math.hypot(mouseX - panX, mouseY - panY) < 3) return true;
+			dragged = true;
 			MAP.pan(mouseX - panX, mouseY - panY);
 			panX = mouseX;
 			panY = mouseY;
@@ -649,7 +684,28 @@ public final class SeedPanel {
 		return false;
 	}
 
+	private SeedStructures.Site nearby(double mx, double my) {
+		SeedStructures.Site best = null;
+		double distance = 5;
+		for (var site : MAP.sites()) {
+			double d = Math.hypot(mx - map.x - MAP.pixelX(site.x()), my - map.y - MAP.pixelY(site.z()));
+			if (d < distance) {
+				best = site;
+				distance = d;
+			}
+		}
+		return best;
+	}
+
 	public void mouseReleased() {
+		if (panning && !dragged && MAP.seed() != null && Minecraft.getInstance().player != null) {
+			var site = nearby(panX, panY);
+			int x = site == null ? MAP.blockX((int)panX - map.x) : site.x();
+			int z = site == null ? MAP.blockZ((int)panY - map.y) : site.z();
+			NavigationPin.set(site == null ? "Seed" : name(MAP.selected()) + " ?", MAP.dimension().level.identifier().getPath(), x, null, z);
+			notice = "Tracking " + x + " " + z;
+			noticeAt = System.currentTimeMillis();
+		}
 		panning = false;
 		selecting = Field.NONE;
 	}

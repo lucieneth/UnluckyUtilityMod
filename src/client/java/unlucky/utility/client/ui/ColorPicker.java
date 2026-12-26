@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import com.mojang.blaze3d.platform.InputConstants;
+import unlucky.utility.client.gui.clickgui.ClickGuiPalette;
 import unlucky.utility.client.UnluckyClient;
 import unlucky.utility.client.gui.clickgui.component.ScrollingText;
 import unlucky.utility.client.module.modules.client.ThemeModule;
@@ -123,9 +124,9 @@ public class ColorPicker {
 			boolean on = MODES[i].equals(current);
 			boolean hover = Render2D.hovered(mouseX, mouseY, tabX, y + 1, tabW, TAB_ROW - 3);
 			Render2D.rect(g, tabX, y + 1, tabW, TAB_ROW - 3,
-					on ? ColorUtil.withAlpha(Theme.accent1, 55) : Theme.surface);
+					on ? ColorUtil.withAlpha(ClickGuiPalette.accent1(), 55) : Theme.surface);
 			if (on) {
-				g.outline(tabX, y + 1, tabW, TAB_ROW - 3, Theme.accent1);
+				g.outline(tabX, y + 1, tabW, TAB_ROW - 3, ClickGuiPalette.accent1());
 			}
 			int color = on ? Theme.text
 					: hover ? ColorUtil.lerp(Theme.textDim, Theme.text, 0.5f) : Theme.textDim;
@@ -184,7 +185,7 @@ public class ColorPicker {
 		Render2D.rect(g, fieldX, y + 2, fieldW, 11, Theme.surface);
 		fieldTextX = fieldX + 3;
 		if (focus == 0) {
-			g.outline(fieldX, y + 2, fieldW, 11, Theme.accent1);
+			g.outline(fieldX, y + 2, fieldW, 11, ClickGuiPalette.accent1());
 			box.render(g, fieldX + 3, y + 3, fieldW - 6, true, null);
 		} else {
 			TextBox.renderStatic(g, hexOf(setting), fieldX + 3, y + 3, fieldW - 6, null);
@@ -200,7 +201,7 @@ public class ColorPicker {
 			Render2D.rect(g, fieldX, y + 2, fieldW, 11, Theme.surface);
 			if (focus == i) {
 				fieldTextX = fieldX + 3;
-				g.outline(fieldX, y + 2, fieldW, 11, Theme.accent1);
+				g.outline(fieldX, y + 2, fieldW, 11, ClickGuiPalette.accent1());
 				box.render(g, fieldX + 3, y + 3, fieldW - 6, true, null);
 			} else {
 				TextBox.renderStatic(g, String.valueOf(channelOf(setting, i)), fieldX + 3, y + 3, fieldW - 6, null);
